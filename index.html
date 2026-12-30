@@ -62,17 +62,18 @@ input[type=color]{-webkit-appearance:none;appearance:none;width:24px;height:24px
 .pt i{display:block;width:9px;height:9px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.85)}
 .pt.sel i{background:#ffd84d;width:11px;height:11px;box-shadow:0 0 0 1px #000,0 0 0 3px rgba(255,255,255,.9)}
 .pt.mid i{width:6px;height:6px;opacity:.8}
-.gate,.pin{display:grid;place-items:center}
-.gate .i{width:18px;height:18px;overflow:visible;stroke-linecap:butt}
-.gate path{stroke:rgba(0,0,0,.75);stroke-width:4.5}.gate path+path{stroke:#fff;stroke-width:2.2}
-.gate.sel path+path{stroke:#ffd84d}
+.pin,.bub{display:grid;place-items:center}
+.bub b{display:grid;place-items:center;min-width:28px;height:28px;padding:0 6px;border-radius:14px;font:650 13px/1 system-ui,sans-serif;border:1.5px solid;box-shadow:0 0 0 1px rgba(0,0,0,.45)}
+/* --k cancels the map's zoom scaling, so lines keep one thickness on screen */
+.ln{stroke-width:calc(var(--w)*var(--k,1)*1px)}
+.w14{--w:1.4}.w16{--w:1.6}.w20{--w:2}.w40{--w:4}
+.leaflet-zoom-anim .ln{transition:stroke-width .25s cubic-bezier(0,0,.25,1)}
 .pin .i{width:26px;height:26px;stroke-width:1.2;filter:drop-shadow(0 0 1px #000)}
 #aim{position:fixed;z-index:800;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;pointer-events:none;filter:drop-shadow(0 0 1px rgba(0,0,0,.9))}
 #live{position:fixed;z-index:900;top:calc(10px + var(--t));left:50%;transform:translateX(-50%);padding:6px 16px;border-radius:20px;font-size:20px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.7)}
 #live small{font-size:13px;font-weight:500;margin-left:6px}
 .leaflet-tooltip.tag{background:none;border:0;box-shadow:none;color:#fff;font:600 12px/1.25 system-ui,sans-serif;text-align:center;text-shadow:0 0 3px #000,0 0 3px #000,0 1px 5px #000}
 .leaflet-tooltip.tag::before{display:none}
-.far .leaflet-tooltip.tag,.far .gate{display:none}
 .leaflet-container .leaflet-control-attribution{font-size:9px;background:rgba(0,0,0,.35);color:#ddd}
 .leaflet-control-attribution a{color:#ddd!important}
 #msg{position:fixed;z-index:1100;top:calc(64px + var(--t));left:50%;transform:translateX(-50%);padding:8px 15px;border-radius:18px;font-weight:600;width:max-content;max-width:90vw;text-shadow:0 1px 3px #000}
@@ -181,19 +182,69 @@ new Sat({tileSize:HD?128:256,maxZoom:21,maxNativeZoom:19-HD,attribution:'Imagery
 L.tileLayer(E+'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:18,opacity:.6}).addTo(map);
 L.tileLayer(E+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:18}).addTo(map);
 data.view?map.setView(data.view.c,data.view.z):map.setView([39.5,-95],4);
-const far=()=>$('map').classList.toggle('far',map.getZoom()<13);far();
-map.on('moveend',()=>{far();const c=map.getCenter();data.view={c:[c.lat,c.lng],z:map.getZoom()};save()});
+let base=map.getZoom();
+const keep=z=>$('map').style.setProperty('--k',2**(base-z));
+map.on('zoomanim',e=>keep(e.zoom));
+map.on('zoom',()=>keep(map.getZoom()));
+map.on('moveend',()=>{
+  const z=map.getZoom();
+  if(z!==base){base=z;drawFields();if(draft&&draft.step!=='draw')drawDraft()}
+  keep(z);
+  const c=map.getCenter();data.view={c:[c.lat,c.lng],z:map.getZoom()};save()});
 const shapes=L.layerGroup().addTo(map), edit=L.layerGroup().addTo(map);
 
-const gateIcon=(a,big,sel)=>{const d='M8 3v18M16 3v18',n=big?44:26;return L.divIcon({className:'gate'+(sel?' sel':''),iconSize:[n,n],html:`<svg class="i" viewBox="0 0 24 24" style="transform:rotate(${a.toFixed(1)}deg)"><path d="${d}"/><path d="${d}"/></svg>`})};
 const pinIcon=c=>L.divIcon({className:'pin',iconSize:[30,30],iconAnchor:[15,26],html:`<svg class="i" viewBox="0 0 24 24" style="color:${shade(c)}"><path d="${PIN}" fill="${c}"/><circle cx="12" cy="10" r="2.500" fill="#16201a" stroke="none"/></svg>`});
 // Thin crisp lines, each over a slightly wider dark one so they read on any ground
-const crisp={lineCap:'butt',lineJoin:'miter'};
-const lineStyle=c=>({...crisp,color:c,weight:2,dashArray:'7 4'});
-const fieldStyle=c=>({...crisp,color:shade(c),weight:2,fillColor:c,fillOpacity:.22});
-const casing=(pts,closed)=>(closed?L.polygon:L.polyline)(pts,{...crisp,color:'#000',opacity:.55,weight:4,fill:false,interactive:false});
+const pen=w=>({lineCap:'butt',lineJoin:'miter',weight:w,className:'ln w'+Math.round(w*10)});
+const lineStyle=c=>({...pen(2),color:c,dashArray:'7 4'});
+const fieldStyle=c=>({...pen(2),color:shade(c),fillColor:c,fillOpacity:.22});
+const casing=(pts,closed)=>(closed?L.polygon:L.polyline)(pts,{...pen(4),color:'#000',opacity:.55,fill:false,interactive:false});
+const FAR=12; // at this zoom and below, fields turn into counted circles
+
+// An entrance is two marks across the boundary, 20 ft apart and 20 ft long on the ground.
+// Zoomed out too far to tell the marks apart, it is a small dot.
+const GAP=20*.3048;
+function drawGate(s,to,c='#fff'){
+  const m=scale(s.p[0]), a=s.angle*Math.PI/180;
+  const at=(u,v)=>[s.p[0]-(u*Math.sin(a)+v*Math.cos(a))/m.y,s.p[1]+(u*Math.cos(a)-v*Math.sin(a))/m.x];
+  const h=GAP/2, two=[-h,h].map(u=>[at(u,-h),at(u,h)]);
+  if(px(two[0][0],two[1][0])<5)return void L.circleMarker(s.p,{radius:2.8,color:'#000',weight:1,fillColor:c,fillOpacity:1,interactive:false}).addTo(to);
+  for(const [w,col,o] of [[4,'#000',.6],[2,c,1]])for(const l of two)L.polyline(l,{...pen(w),color:col,opacity:o,interactive:false}).addTo(to);
+}
+// Hide a name once it is wider or taller than the thing it names
+const world=p=>{const k=256*2**map.getZoom();return[p[1]/360*k,-Math.log(Math.tan(Math.PI/4+p[0]*Math.PI/360))/(2*Math.PI)*k]};
+const unworld=([x,y])=>{const k=256*2**map.getZoom();return[(Math.atan(Math.exp(-y/k*2*Math.PI))-Math.PI/4)*360/Math.PI,x/k*360]};
+function fitTag(o,f){
+  const el=o.getTooltip()?.getElement();if(!el||f.kind==='pin')return;
+  const q=f.pts.map(world), span=i=>Math.max(...q.map(p=>p[i]))-Math.min(...q.map(p=>p[i])), w=span(0), h=span(1);
+  el.style.visibility=(f.kind==='line'?Math.hypot(w,h)>=el.offsetWidth:w>=el.offsetWidth&&h>=el.offsetHeight)?'':'hidden';
+}
+// Zoomed out: one circle per group and area, with the number of fields in it
+function drawCircles(){
+  const near=[];
+  for(const f of data.fields){
+    if(f.kind||isHidden(f)||draft?.id===f.id)continue;
+    const q=f.pts.map(world), c=[0,1].map(i=>q.reduce((t,p)=>t+p[i],0)/q.length), g=f.group||'';
+    const b=near.find(b=>b.g===g&&Math.hypot(b.x-c[0],b.y-c[1])<60);
+    if(b){const n=b.fs.push(f);b.x+=(c[0]-b.x)/n;b.y+=(c[1]-b.y)/n}
+    else near.push({g,x:c[0],y:c[1],fs:[f]});
+  }
+  // Nudge circles apart so different groups in one place stay readable
+  for(let r=0;r<30;r++)near.forEach((a,i)=>near.slice(i+1).forEach((b,j)=>{
+    let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d>=33)return;
+    if(d<.01){dx=Math.cos(i+j);dy=Math.sin(i+j);d=1}
+    const m=(33-Math.min(d,33))/2/d||.5;a.x-=dx*m;a.y-=dy*m;b.x+=dx*m;b.y+=dy*m;
+  }));
+  for(const b of near){
+    const c=color(b.g), [r,g,l]=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+    L.marker(unworld([b.x,b.y]),{icon:L.divIcon({className:'bub',iconSize:[40,40],html:`<b style="background:${c}d9;border-color:${shade(c)};color:${r*.3+g*.59+l*.11>120?'#111':'#fff'}">${b.fs.length}</b>`})})
+     .on('click',e=>{L.DomEvent.stopPropagation(e);if(draft)return tap(e);
+       const x=L.latLngBounds(b.fs.flatMap(f=>f.pts));map.setView(x.getCenter(),Math.min(17,Math.max(map.getZoom()+1,map.getBoundsZoom(x)))) }).addTo(shapes);
+  }
+}
 function drawFields(){
   shapes.clearLayers();
+  if(map.getZoom()<=FAR)return drawCircles();
   for(const f of data.fields){
     if(isHidden(f)||draft?.id===f.id)continue;
     const c=color(f.group);
@@ -201,7 +252,8 @@ function drawFields(){
     const o=f.kind==='pin'?L.marker(f.pts[0],{icon:pinIcon(c)}):f.kind==='line'?L.polyline(f.pts,lineStyle(c)):L.polygon(f.pts,fieldStyle(c));
     o.bindTooltip(esc(f.name)+(size(f)?'<br>'+size(f):''),{permanent:true,direction:f.kind==='pin'?'bottom':'center',className:'tag'})
      .on('click',e=>{L.DomEvent.stopPropagation(e);draft?tap(e):openItem(f)}).addTo(shapes);
-    for(const g of f.gates||[]){const s=snap(g,f.pts);L.marker(s.p,{icon:gateIcon(s.angle),interactive:false}).addTo(shapes)}
+    fitTag(o,f);
+    for(const g of f.gates||[])drawGate(snap(g,f.pts),shapes);
   }
 }
 
@@ -251,19 +303,25 @@ function drawDraft(){
     if(n)L.marker(d.pts[0],{icon:pinIcon(c),draggable:drawing}).on('dragstart',remember).on('dragend',e=>{const q=e.target.getLatLng();d.pts=[[q.lat,q.lng]];drawDraft()}).addTo(edit);
     return tools();
   }
-  const st={...(d.kind==='line'?lineStyle(c):fieldStyle(c)),...(drawing?{color:'#fff',weight:1.6,dashArray:null}:{})};
+  const st={...(d.kind==='line'?lineStyle(c):fieldStyle(c)),...(drawing?{...pen(1.6),color:'#fff',dashArray:null}:{})};
   under=casing(d.pts,!d.kind&&n>2&&!d.adding).addTo(edit);
   outline=(d.kind!=='line'&&n>2?L.polygon:L.polyline)(d.pts,{...st,...(d.kind==='line'||n<3?{fill:false}:{}),...(drawing&&d.adding&&!d.kind&&n>2?{stroke:false}:{}),interactive:false}).addTo(edit);
   if(drawing&&d.adding){
-    if(!d.kind&&n>2)L.polyline(d.pts,{...crisp,color:'#fff',weight:1.6,interactive:false}).addTo(edit);
-    if(n)ghost=L.polyline(d.pts,{...crisp,color:'#fff',weight:1.4,opacity:.85,dashArray:'5 5',interactive:false}).addTo(edit);
+    if(!d.kind&&n>2)L.polyline(d.pts,{...pen(1.6),color:'#fff',interactive:false}).addTo(edit);
+    if(n)ghost=L.polyline(d.pts,{...pen(1.4),color:'#fff',opacity:.85,dashArray:'5 5',interactive:false}).addTo(edit);
   }
   if(!drawing&&n>=least(d.kind))outline.bindTooltip(size(d),{permanent:true,direction:'center',className:'tag'}).openTooltip();
-  if(!drawing)d.gates.forEach((g,i)=>{
-    const s=snap(g,d.pts), on=d.step==='gate';
-    const m=L.marker(s.p,{icon:gateIcon(s.angle,on,i===d.sel),interactive:on,draggable:on}).addTo(edit);
-    if(on)m.on('dragstart',remember).on('dragend',e=>{const q=e.target.getLatLng();d.gates[i]=snap([q.lat,q.lng],d.pts).p;d.sel=i;drawDraft()}).on('click',()=>{d.sel=d.sel===i?-1:i;drawDraft()});
-  });
+  if(!drawing)fitTag(outline,d);
+  if(!drawing){
+    const on=d.step==='gate', marks=L.layerGroup().addTo(edit);
+    const paint=()=>{marks.clearLayers();d.gates.forEach((g,i)=>drawGate(snap(g,d.pts),marks,i===d.sel?'#ffd84d':'#fff'))};
+    paint();
+    if(on)d.gates.forEach((g,i)=>{
+      const slide=e=>{const q=e.target.getLatLng();d.gates[i]=snap([q.lat,q.lng],d.pts).p;paint()};
+      L.marker(snap(g,d.pts).p,{icon:L.divIcon({className:'grab',iconSize:[44,44]}),draggable:true}).on('dragstart',remember).on('drag',slide)
+       .on('dragend',e=>{slide(e);d.sel=i;drawDraft()}).on('click',()=>{d.sel=d.sel===i?-1:i;drawDraft()}).addTo(edit);
+    });
+  }
   if(drawing){
     const icon=c=>L.divIcon({className:'pt '+c,html:'<i></i>',iconSize:d.adding?[30,30]:[40,40]});
     d.pts.forEach((p,i)=>{
