@@ -16,7 +16,8 @@ button,input,textarea{font:inherit;color:inherit}
 button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
 button:disabled{opacity:.35}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
-svg{width:21px;height:21px;display:block;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+/* Icons only: an unscoped svg rule would also shrink the map's own drawing layer */
+.i{width:20px;height:20px;display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .ic,.glass{background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .ic{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none}
 .ic.done{background:rgba(244,196,48,.8);color:#1b1b10}
@@ -39,7 +40,7 @@ svg{width:21px;height:21px;display:block;fill:none;stroke:currentColor;stroke-wi
 .cell{display:flex;align-items:center;gap:6px;min-width:0;min-height:40px;border-top:1px solid rgba(255,255,255,.18)}
 .cell button{display:flex;align-items:center;gap:6px;min-width:0;flex:1;height:40px;text-align:left}
 .cell b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cell svg{width:17px;height:17px;margin-left:auto;flex:none}
+.cell .i{width:16px;height:16px;margin-left:auto;flex:none}
 .opts{display:flex;gap:6px;overflow-x:auto;align-items:center;padding:5px 0;scrollbar-width:none}
 .opts button{height:36px;padding:0 13px;border:1px solid var(--line);border-radius:18px;white-space:nowrap;flex:none}
 .opts button.on{background:rgba(255,255,255,.9);color:#16201a;text-shadow:none}
@@ -58,15 +59,18 @@ input[type=color]{-webkit-appearance:none;appearance:none;width:24px;height:24px
 .fld.in{padding-left:32px}
 .txt{padding:0 10px;height:42px;font-weight:600}
 .pt{display:grid;place-items:center}
-.pt i{display:block;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #1b1b10}
-.pt.sel i{background:#f4c430;width:22px;height:22px}
-.pt.mid i{width:11px;height:11px;border-width:2px;opacity:.75}
+.pt i{display:block;width:9px;height:9px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.85)}
+.pt.sel i{background:#ffd84d;width:11px;height:11px;box-shadow:0 0 0 1px #000,0 0 0 3px rgba(255,255,255,.9)}
+.pt.mid i{width:6px;height:6px;opacity:.8}
 .gate,.pin{display:grid;place-items:center}
-.gate svg{width:26px;height:26px;overflow:visible}
-.gate path+path{stroke:#fff;stroke-width:3}.gate path{stroke:#000;stroke-width:6;opacity:.9}
-.gate.sel path+path{stroke:#f4c430}
-.pin svg{width:32px;height:32px;stroke-width:1.6}
-.leaflet-tooltip.tag{background:none;border:0;box-shadow:none;color:#fff;font:700 12px/1.2 system-ui,sans-serif;text-align:center;text-shadow:0 0 3px #000,0 0 3px #000,0 1px 5px #000}
+.gate .i{width:18px;height:18px;overflow:visible;stroke-linecap:butt}
+.gate path{stroke:rgba(0,0,0,.75);stroke-width:4.5}.gate path+path{stroke:#fff;stroke-width:2.2}
+.gate.sel path+path{stroke:#ffd84d}
+.pin .i{width:26px;height:26px;stroke-width:1.2;filter:drop-shadow(0 0 1px #000)}
+#aim{position:fixed;z-index:800;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;pointer-events:none;filter:drop-shadow(0 0 1px rgba(0,0,0,.9))}
+#live{position:fixed;z-index:900;top:calc(10px + var(--t));left:50%;transform:translateX(-50%);padding:6px 16px;border-radius:20px;font-size:20px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+#live small{font-size:13px;font-weight:500;margin-left:6px}
+.leaflet-tooltip.tag{background:none;border:0;box-shadow:none;color:#fff;font:600 12px/1.25 system-ui,sans-serif;text-align:center;text-shadow:0 0 3px #000,0 0 3px #000,0 1px 5px #000}
 .leaflet-tooltip.tag::before{display:none}
 .far .leaflet-tooltip.tag,.far .gate{display:none}
 .leaflet-container .leaflet-control-attribution{font-size:9px;background:rgba(0,0,0,.35);color:#ddd}
@@ -80,6 +84,8 @@ input[type=color]{-webkit-appearance:none;appearance:none;width:24px;height:24px
 <form id="top" class="float"><input id="q" class="glass" type="search" placeholder="Town, address or lat, long" aria-label="Find a place" hidden><button type="button" class="ic" id="find" aria-label="Search"></button><button type="button" class="ic" id="me" aria-label="Go to my location"></button></form>
 <div class="float" id="left"></div>
 <div class="float" id="corner"><div id="menu" hidden></div><button class="ic" id="main"></button></div>
+<svg id="aim" viewBox="0 0 46 46" fill="none" stroke="#fff" stroke-width="1.3" aria-hidden="true" hidden><circle cx="23" cy="23" r="13"/><path d="M23 2v15M23 29v15M2 23h15M29 23h15"/><circle cx="23" cy="23" r="1.2" fill="#fff" stroke="none"/></svg>
+<div id="live" class="glass" hidden></div>
 <div id="msg" class="glass" role="status" hidden></div>
 <section id="info" class="panel glass" aria-label="Details" hidden></section>
 <section id="list" class="panel glass" aria-label="Your fields" hidden></section>
@@ -108,7 +114,7 @@ const color=g=>g?data.colors[g]||freshColor():'#ffffff';
 // Outline shade: darker for light colors, lighter for dark ones
 function shade(h){
   const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), light=c[0]*.3+c[1]*.59+c[2]*.11>120;
-  return '#'+c.map(v=>Math.round(light?v*.68:v+(255-v)*.5).toString(16).padStart(2,'0')).join('');
+  return '#'+c.map(v=>Math.round(light?v*.78:v+(255-v)*.5).toString(16).padStart(2,'0')).join('');
 }
 const subKey=(g,s)=>JSON.stringify([g,s]);
 const isHidden=f=>data.hidden.includes(f.group||'')||(f.sub&&data.hidden.includes(subKey(f.group,f.sub)));
@@ -142,12 +148,12 @@ function snap(q,pts){
   best.px=best.d*256*2**map.getZoom();return best;
 }
 
-const svg=p=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`, path=(d,x='')=>svg(`<path d="${d}" ${x}/>`);
+const svg=p=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`, path=(d,x='')=>svg(`<path d="${d}" ${x}/>`);
 const PIN='M12 21.5s7-6.2 7-11.6A7 7 0 0 0 5 9.900c0 5.400 7 11.600 7 11.600z';
 const ICON={plus:path('M12 5v14M5 12h14'),x:path('M6 6l12 12M18 6L6 18'),ok:path('M5 13l4.500 4.500L19 7'),
 undo:path('M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3'),redo:path('M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3'),
 bin:path('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5'),
-poly:path('M5 8l8-4 7 7-4 9-10-2z'),line:path('M3 17l6-9 6 8 6-9','stroke-dasharray="0.1 4" stroke-width="3"'),
+poly:path('M5 8l8-4 7 7-4 9-10-2z'),line:path('M3 17l6-9 6 8 6-9','stroke-dasharray="0.1 3.4" stroke-width="2.3"'),
 pin:svg(`<path d="${PIN}"/><circle cx="12" cy="10" r="2.500"/>`),
 list:path('M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01'),find:svg('<circle cx="11" cy="11" r="6.500"/><path d="M16 16l5 5"/>'),
 me:svg('<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>'),
@@ -156,7 +162,7 @@ eye:svg('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12"
 off:path('M4 4l16 16M9.500 5.300A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3 3.600M6 7.500A17 17 0 0 0 2 12s4 7 10 7a10 10 0 0 0 4-.900')};
 $('find').innerHTML=ICON.find;$('me').innerHTML=ICON.me;
 
-const map=L.map('map',{zoomControl:false,maxZoom:21,doubleClickZoom:false});
+const map=L.map('map',{zoomControl:false,maxZoom:21,doubleClickZoom:false,renderer:L.svg({padding:.5})});
 const E='https://server.arcgisonline.com/ArcGIS/rest/services/';
 // Satellite tiles. Sharp screens get one level more detail; where a detailed tile is missing, the coarser one is enlarged
 const HD=devicePixelRatio>1?1:0;
@@ -179,15 +185,20 @@ const far=()=>$('map').classList.toggle('far',map.getZoom()<13);far();
 map.on('moveend',()=>{far();const c=map.getCenter();data.view={c:[c.lat,c.lng],z:map.getZoom()};save()});
 const shapes=L.layerGroup().addTo(map), edit=L.layerGroup().addTo(map);
 
-const gateIcon=(a,big,sel)=>{const d='M8 3v18M16 3v18',n=big?44:26;return L.divIcon({className:'gate'+(sel?' sel':''),iconSize:[n,n],html:`<svg viewBox="0 0 24 24" style="transform:rotate(${a.toFixed(1)}deg)"><path d="${d}"/><path d="${d}"/></svg>`})};
-const pinIcon=c=>L.divIcon({className:'pin',iconSize:[36,36],iconAnchor:[18,33],html:`<svg viewBox="0 0 24 24" style="color:${shade(c)}"><path d="${PIN}" fill="${c}"/><circle cx="12" cy="10" r="2.500" fill="#16201a" stroke="none"/></svg>`});
-const lineStyle=c=>({color:c,weight:4,dashArray:'1 9',lineCap:'round'});
+const gateIcon=(a,big,sel)=>{const d='M8 3v18M16 3v18',n=big?44:26;return L.divIcon({className:'gate'+(sel?' sel':''),iconSize:[n,n],html:`<svg class="i" viewBox="0 0 24 24" style="transform:rotate(${a.toFixed(1)}deg)"><path d="${d}"/><path d="${d}"/></svg>`})};
+const pinIcon=c=>L.divIcon({className:'pin',iconSize:[30,30],iconAnchor:[15,26],html:`<svg class="i" viewBox="0 0 24 24" style="color:${shade(c)}"><path d="${PIN}" fill="${c}"/><circle cx="12" cy="10" r="2.500" fill="#16201a" stroke="none"/></svg>`});
+// Thin crisp lines, each over a slightly wider dark one so they read on any ground
+const crisp={lineCap:'butt',lineJoin:'miter'};
+const lineStyle=c=>({...crisp,color:c,weight:2,dashArray:'7 4'});
+const fieldStyle=c=>({...crisp,color:shade(c),weight:2,fillColor:c,fillOpacity:.22});
+const casing=(pts,closed)=>(closed?L.polygon:L.polyline)(pts,{...crisp,color:'#000',opacity:.55,weight:4,fill:false,interactive:false});
 function drawFields(){
   shapes.clearLayers();
   for(const f of data.fields){
     if(isHidden(f)||draft?.id===f.id)continue;
     const c=color(f.group);
-    const o=f.kind==='pin'?L.marker(f.pts[0],{icon:pinIcon(c)}):f.kind==='line'?L.polyline(f.pts,lineStyle(c)):L.polygon(f.pts,{color:shade(c),weight:3,fillColor:c,fillOpacity:.25});
+    if(f.kind!=='pin')casing(f.pts,!f.kind).addTo(shapes);
+    const o=f.kind==='pin'?L.marker(f.pts[0],{icon:pinIcon(c)}):f.kind==='line'?L.polyline(f.pts,lineStyle(c)):L.polygon(f.pts,fieldStyle(c));
     o.bindTooltip(esc(f.name)+(size(f)?'<br>'+size(f):''),{permanent:true,direction:f.kind==='pin'?'bottom':'center',className:'tag'})
      .on('click',e=>{L.DomEvent.stopPropagation(e);draft?tap(e):openItem(f)}).addTo(shapes);
     for(const g of f.gates||[]){const s=snap(g,f.pts);L.marker(s.p,{icon:gateIcon(s.angle),interactive:false}).addTo(shapes)}
@@ -198,7 +209,7 @@ const shot=()=>JSON.stringify([draft.pts,draft.gates]);
 const remember=()=>{draft.undo.push(shot());draft.redo=[]};
 const step=(from,to)=>{const d=draft;d[to].push(shot());[d.pts,d.gates]=JSON.parse(d[from].pop());d.sel=-1;drawDraft()};
 function tap(e){
-  const d=draft, q=[e.latlng.lat,e.latlng.lng];
+  const d=draft, q=d?.adding&&d.step==='draw'?aim():[e.latlng.lat,e.latlng.lng];
   if(!d){if(open||menu){open=menu=false;render()}return}
   if(d.step==='gate'){
     if(d.sel>=0){d.sel=-1;return drawDraft()}
@@ -209,38 +220,59 @@ function tap(e){
   if(d.step!=='draw')return;
   if(d.kind==='pin'){remember();d.pts=[q];return d.adding?finish():drawDraft()}
   if(!d.adding){d.sel=-1;return drawDraft()}
+  if(d.pts.length&&px(q,d.pts.at(-1))<8){if(d.sel>=0){d.sel=-1;drawDraft()}return say('Move the map to the next point')}
+  if(!d.kind&&d.pts.length>2&&px(q,d.pts[0])<14)return finish();
   remember();d.sel=-1;d.pts.push(q);drawDraft();
 }
 map.on('click',tap);
+const aim=()=>{const c=map.getCenter();return[c.lat,c.lng]};
+const px=(a,b)=>snap(a,[b,b]).px;
+// Running total while drawing, counting the crosshair as the next point
+let ghost;
+function live(){
+  const d=draft, on=d?.step==='draw', adding=on&&d.adding;
+  $('aim').toggleAttribute('hidden',!adding);
+  $('live').hidden=!on||d.kind==='pin';
+  if(!on||d.kind==='pin')return;
+  const c=aim(), last=d.pts.at(-1), pts=adding&&last?[...d.pts,c]:d.pts;
+  if(adding&&last)ghost?.setLatLngs(!d.kind&&d.pts.length>1?[last,c,d.pts[0]]:[last,c]);
+  $('live').innerHTML=d.kind?ft(feet(pts))+(adding&&d.pts.length>1?`<small>this leg ${ft(feet([last,c]))}</small>`:''):ac(acres(pts));
+}
+map.on('move',live);
 
 let outline;
 const dcolor=()=>draft.color||color(draft.group);
 function drawDraft(){
-  edit.clearLayers();outline=null;
+  edit.clearLayers();outline=ghost=null;
   const d=draft;if(!d)return;
   const c=dcolor(), n=d.pts.length, drawing=d.step==='draw';
-  const redraw=()=>{outline?.setLatLngs(d.pts);if(n>=least(d.kind)&&size(d))outline?.setTooltipContent(size(d)).openTooltip()};
+  let under;const redraw=()=>{outline?.setLatLngs(d.pts);under?.setLatLngs(d.pts);live()};
   if(d.kind==='pin'){
     if(n)L.marker(d.pts[0],{icon:pinIcon(c),draggable:drawing}).on('dragstart',remember).on('dragend',e=>{const q=e.target.getLatLng();d.pts=[[q.lat,q.lng]];drawDraft()}).addTo(edit);
     return tools();
   }
-  const st=d.kind==='line'?lineStyle(c):{color:shade(c),weight:3,dashArray:drawing?'6 6':null,fillColor:c,fillOpacity:.25};
-  outline=(d.kind!=='line'&&n>2?L.polygon:L.polyline)(d.pts,{...st,interactive:false}).addTo(edit);
-  if(n>=least(d.kind))outline.bindTooltip(size(d),{permanent:true,direction:'center',className:'tag'}).openTooltip();
+  const st={...(d.kind==='line'?lineStyle(c):fieldStyle(c)),...(drawing?{color:'#fff',weight:1.6,dashArray:null}:{})};
+  under=casing(d.pts,!d.kind&&n>2&&!d.adding).addTo(edit);
+  outline=(d.kind!=='line'&&n>2?L.polygon:L.polyline)(d.pts,{...st,...(d.kind==='line'||n<3?{fill:false}:{}),...(drawing&&d.adding&&!d.kind&&n>2?{stroke:false}:{}),interactive:false}).addTo(edit);
+  if(drawing&&d.adding){
+    if(!d.kind&&n>2)L.polyline(d.pts,{...crisp,color:'#fff',weight:1.6,interactive:false}).addTo(edit);
+    if(n)ghost=L.polyline(d.pts,{...crisp,color:'#fff',weight:1.4,opacity:.85,dashArray:'5 5',interactive:false}).addTo(edit);
+  }
+  if(!drawing&&n>=least(d.kind))outline.bindTooltip(size(d),{permanent:true,direction:'center',className:'tag'}).openTooltip();
   if(!drawing)d.gates.forEach((g,i)=>{
     const s=snap(g,d.pts), on=d.step==='gate';
     const m=L.marker(s.p,{icon:gateIcon(s.angle,on,i===d.sel),interactive:on,draggable:on}).addTo(edit);
     if(on)m.on('dragstart',remember).on('dragend',e=>{const q=e.target.getLatLng();d.gates[i]=snap([q.lat,q.lng],d.pts).p;d.sel=i;drawDraft()}).on('click',()=>{d.sel=d.sel===i?-1:i;drawDraft()});
   });
   if(drawing){
-    const icon=c=>L.divIcon({className:'pt '+c,html:'<i></i>',iconSize:[40,40]});
+    const icon=c=>L.divIcon({className:'pt '+c,html:'<i></i>',iconSize:d.adding?[30,30]:[40,40]});
     d.pts.forEach((p,i)=>{
-      L.marker(p,{icon:icon(i===d.sel?'sel':''),draggable:true,zIndexOffset:500})
+      L.marker(p,{icon:icon(i===d.sel?'sel':''),draggable:!d.adding||i===d.sel,zIndexOffset:500})
        .on('dragstart',remember)
        .on('drag',e=>{d.pts[i]=[e.latlng.lat,e.latlng.lng];redraw()})
        .on('dragend',()=>{d.sel=i;drawDraft()})
        .on('click',()=>{d.sel=d.sel===i?-1:i;drawDraft()}).addTo(edit);
-      if(n<least(d.kind)||(d.kind==='line'&&i===n-1))return;
+      if(d.adding||n<least(d.kind)||(d.kind==='line'&&i===n-1))return;
       const b=d.pts[(i+1)%n], mid=[(p[0]+b[0])/2,(p[1]+b[1])/2];let added=false;
       const add=q=>{if(!added){remember();d.pts.splice(i+1,0,q);added=true}else d.pts[i+1]=q};
       L.marker(mid,{icon:icon('mid'),draggable:true})
@@ -256,6 +288,7 @@ function drawDraft(){
 function tools(){
   const d=draft, busy=d&&d.step!=='info', m=$('main'), l=$('left');
   $('corner').hidden=l.hidden=d?!busy:open;
+  live();
   $('top').hidden=!!d;$('menu').hidden=!menu;
   const ready=busy&&(d.step==='gate'||d.pts.length>=least(d.kind));
   m.className='ic'+(ready?' done':'');
@@ -277,7 +310,7 @@ $('menu').querySelectorAll('button').forEach(b=>b.onclick=()=>{
   const k=b.dataset.k;
   if(map.getZoom()<13)return say('Zoom in closer first');
   begin({id:null,kind:k,name:'',group:'',sub:'',notes:'',pts:[],gates:[],adding:true,step:'draw'});
-  say(k==='pin'?'Tap where the marker goes':k==='line'?'Tap points along the path':'Tap each corner of the field');
+  say(k==='pin'?'Line up the marker, then tap':k==='line'?'Line up each point, then tap':'Line up each corner, then tap');
 });
 $('main').onclick=()=>{
   const d=draft;
