@@ -8,61 +8,81 @@
 <meta name="apple-mobile-web-app-title" content="Field map">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
+:root{--glass:rgba(20,28,22,.5);--line:rgba(255,255,255,.35);--b:env(safe-area-inset-bottom);--t:env(safe-area-inset-top)}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:#16201a;color:#f3f5ee;font:16px/1.4 system-ui,-apple-system,sans-serif}
+html,body{margin:0;height:100%;overflow:hidden;background:#16201a;color:#fff;font:15px/1.3 system-ui,-apple-system,sans-serif}
 #map{position:fixed;inset:0;background:#26332a}
-button,input,select,textarea{font:inherit;color:inherit}
-button{min-height:46px;padding:0 16px;border:0;border-radius:10px;background:#34453a;font-weight:600;cursor:pointer}
-button:disabled{opacity:.4}
-button.go{background:#f4c430;color:#1b1b10}
-button.bad{background:#7a2a22}
-:focus-visible{outline:3px solid #fff;outline-offset:2px}
-input,select,textarea{width:100%;min-height:46px;padding:10px 12px;border:1px solid #55685b;border-radius:10px;background:#16201a}
-label{display:block;margin:10px 0 0;font-size:14px;color:#c6d0c4}
-#top{position:fixed;z-index:1000;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;display:flex;gap:8px;max-width:520px}
-#top input{flex:1;min-width:0;background:#1e2b23;border-color:#1e2b23}
-#top button{background:#1e2b23}
-#sheet{position:fixed;z-index:1000;left:0;right:0;bottom:0;background:#1e2b23;border-radius:18px 18px 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));max-height:62dvh;overflow:auto}
-@media(min-width:760px){#sheet{left:10px;right:auto;bottom:10px;width:400px;border-radius:18px}}
-.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.row>button{flex:1}
-.big{font-size:28px;font-weight:750;line-height:1.1}
-.dim{color:#c6d0c4;font-size:14px}
-h2{font-size:17px;margin:0;flex:1}
-.grp{display:flex;align-items:center;gap:10px;margin-top:14px;min-height:44px}
-.grp input{width:24px;min-height:24px;height:24px;flex:none;accent-color:#f4c430}
-.sw{width:16px;height:16px;border-radius:4px;flex:none}
-.grp b{flex:1}
-.fld{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;background:none;border-top:1px solid #34453a;border-radius:0;font-weight:400;text-align:left;padding:0 4px}
+button,input,textarea{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.35}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+svg{width:21px;height:21px;display:block;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+.ic,.glass{background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.ic{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none}
+.ic.done{background:rgba(244,196,48,.8);color:#1b1b10}
+.float{position:fixed;z-index:900;display:flex;gap:8px}
+#left{left:12px;bottom:calc(26px + var(--b))}
+#corner{right:12px;bottom:calc(26px + var(--b));flex-direction:column}
+#menu{display:flex;flex-direction:column;gap:8px}
+#top{top:calc(10px + var(--t));right:12px;left:12px;justify-content:flex-end;pointer-events:none}
+#top>*{pointer-events:auto}
+#q{flex:1;min-width:0;max-width:340px;height:44px;border-radius:22px;padding:0 16px;font-size:16px;-webkit-appearance:none;appearance:none}
+#q::placeholder,.panel ::placeholder{color:rgba(255,255,255,.75)}
+.panel{position:fixed;z-index:1000;left:10px;right:10px;bottom:calc(10px + var(--b));max-width:400px;border-radius:18px;padding:6px 12px;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+#list{max-height:46dvh;overflow:auto}
+.row{display:flex;align-items:center;gap:8px;min-height:42px}
+.panel input[type=text],.panel textarea{flex:1;min-width:0;width:100%;height:40px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:0 2px;font-size:16px}
+.panel textarea{height:58px;padding-top:6px;resize:none;display:block}
+#nm{border:0!important;font-weight:700}
+.num{font-weight:700;white-space:nowrap}
+.cells{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}
+.cell{display:flex;align-items:center;gap:6px;min-width:0;min-height:40px;border-top:1px solid rgba(255,255,255,.18)}
+.cell button{display:flex;align-items:center;gap:6px;min-width:0;flex:1;height:40px;text-align:left}
+.cell b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cell svg{width:17px;height:17px;margin-left:auto;flex:none}
+.opts{display:flex;gap:6px;overflow-x:auto;align-items:center;padding:5px 0;scrollbar-width:none}
+.opts button{height:36px;padding:0 13px;border:1px solid var(--line);border-radius:18px;white-space:nowrap;flex:none}
+.opts button.on{background:rgba(255,255,255,.9);color:#16201a;text-shadow:none}
+.opts input{min-width:120px!important}
+.acts{justify-content:flex-end;gap:4px;border-top:1px solid rgba(255,255,255,.18)}
+.acts button{width:44px;height:42px;display:grid;place-items:center}
+.acts .left{margin-right:auto}
+.acts .yes{color:#ffd84d}
+input[type=color]{-webkit-appearance:none;appearance:none;width:24px;height:24px;min-width:24px;padding:0;border:2px solid #fff;border-radius:50%;background:none;overflow:hidden;cursor:pointer}
+::-webkit-color-swatch-wrapper{padding:0}::-webkit-color-swatch{border:0;border-radius:50%}
+.grp{border-top:1px solid rgba(255,255,255,.18);font-weight:700}
+.grp span:last-of-type,.fld span:last-child{margin-left:auto;font-weight:400;white-space:nowrap}
+.grp button{height:42px;width:34px;display:grid;place-items:center;flex:none}
+.sub{margin-left:18px}
+.fld{display:flex;gap:10px;width:100%;min-height:40px;align-items:center;text-align:left;padding-left:12px}
+.fld.in{padding-left:32px}
+.txt{padding:0 10px;height:42px;font-weight:600}
 .pt{display:grid;place-items:center}
-.pt i{display:block;width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid #1b1b10}
-.pt.sel i{background:#f4c430;width:24px;height:24px}
-.pt.mid i{width:12px;height:12px;border-width:2px;opacity:.75}
-.leaflet-tooltip.tag{background:none;border:0;box-shadow:none;color:#fff;font:700 13px/1.2 system-ui,sans-serif;text-align:center;text-shadow:0 0 3px #000,0 0 3px #000,0 1px 5px #000}
+.pt i{display:block;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #1b1b10}
+.pt.sel i{background:#f4c430;width:22px;height:22px}
+.pt.mid i{width:11px;height:11px;border-width:2px;opacity:.75}
+.gate,.pin{display:grid;place-items:center}
+.gate svg{width:26px;height:26px;overflow:visible}
+.gate path+path{stroke:#fff;stroke-width:3}.gate path{stroke:#000;stroke-width:6;opacity:.9}
+.gate.sel path+path{stroke:#f4c430}
+.pin svg{width:32px;height:32px;stroke-width:1.6}
+.leaflet-tooltip.tag{background:none;border:0;box-shadow:none;color:#fff;font:700 12px/1.2 system-ui,sans-serif;text-align:center;text-shadow:0 0 3px #000,0 0 3px #000,0 1px 5px #000}
 .leaflet-tooltip.tag::before{display:none}
-.leaflet-bottom{bottom:var(--sheet,0px)}
-.leaflet-control-attribution{font-size:10px}
-@media(min-width:760px){.leaflet-bottom{bottom:0}}
-.float{position:fixed;z-index:900;bottom:calc(30px + env(safe-area-inset-bottom));display:flex;gap:6px}
-.float button{background:rgba(20,28,22,.5);color:#fff;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.35)}
-.float svg{width:22px;height:22px;display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-#corner{right:14px}#left{left:14px}
-.float .ic{width:46px;padding:0;display:grid;place-items:center;border-radius:50%}
-#main.done{background:rgba(244,196,48,.85);color:#1b1b10}
-#list{font-size:14px;border-radius:23px}
-.sub{margin:0 0 0 16px;min-height:44px}
-.in{padding-left:20px}
-#msg{position:fixed;z-index:1100;top:calc(70px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#fff;color:#16201a;padding:10px 16px;border-radius:10px;font-weight:600;width:max-content;max-width:90vw}
+.far .leaflet-tooltip.tag,.far .gate{display:none}
+.leaflet-container .leaflet-control-attribution{font-size:9px;background:rgba(0,0,0,.35);color:#ddd}
+.leaflet-control-attribution a{color:#ddd!important}
+#msg{position:fixed;z-index:1100;top:calc(64px + var(--t));left:50%;transform:translateX(-50%);padding:8px 15px;border-radius:18px;font-weight:600;width:max-content;max-width:90vw;text-shadow:0 1px 3px #000}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <div id="map"></div>
-<form id="top"><input id="q" type="search" placeholder="Town, address or lat, long" aria-label="Find a place"><button>Find</button><button type="button" id="me" aria-label="Go to my location">Me</button></form>
+<form id="top" class="float"><input id="q" class="glass" type="search" placeholder="Town, address or lat, long" aria-label="Find a place" hidden><button type="button" class="ic" id="find" aria-label="Search"></button><button type="button" class="ic" id="me" aria-label="Go to my location"></button></form>
 <div class="float" id="left"></div>
-<div class="float" id="corner"><button class="ic" id="main"></button></div>
-<div id="msg" role="status" hidden></div>
-<section id="sheet" aria-label="Fields" hidden></section>
+<div class="float" id="corner"><div id="menu" hidden></div><button class="ic" id="main"></button></div>
+<div id="msg" class="glass" role="status" hidden></div>
+<section id="info" class="panel glass" aria-label="Details" hidden></section>
+<section id="list" class="panel glass" aria-label="Your fields" hidden></section>
 <input type="file" id="file" accept=".json,.geojson,application/json,application/geo+json" hidden>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -70,197 +90,279 @@ h2{font-size:17px;margin:0;flex:1}
 const $=i=>document.getElementById(i), KEY='fieldmap1';
 const COLORS=['#f4c430','#ff6b57','#4fc3f7','#b9e24b','#e58cff','#ff9f43','#5eead4','#ff8fb8'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// data.fields holds every saved item. kind is missing for fields, 'line' for distances, 'pin' for markers
 let data={fields:[],hidden:[],colors:{},view:null};
 try{data={...data,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){}
-// Earlier versions kept a fixed group list; groups now come from the fields themselves
+// Older saves: a fixed group list, and colors stored as palette numbers
 if(data.groups){data.groups.forEach((g,i)=>{if(data.fields.some(f=>f.group===g))data.colors[g]??=i});delete data.groups}
-let draft=null, open=false, msgT;
+for(const g in data.colors)if(typeof data.colors[g]==='number')data.colors[g]=COLORS[data.colors[g]%COLORS.length];
+let draft=null, open=false, menu=false, msgT;
 
-const say=t=>{$('msg').textContent=t;$('msg').hidden=false;clearTimeout(msgT);msgT=setTimeout(()=>$('msg').hidden=true,4000)};
+const say=t=>{$('msg').textContent=t;$('msg').hidden=false;clearTimeout(msgT);msgT=setTimeout(()=>$('msg').hidden=true,3500)};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){say('Could not save on this device. Use Back up.')}};
 const uniq=a=>[...new Set(a.filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
 const groups=()=>uniq(data.fields.map(f=>f.group));
 const subs=g=>uniq(data.fields.filter(f=>f.group===g).map(f=>f.sub));
-const color=g=>{
-  if(!g)return '#ffffff';
-  if(data.colors[g]==null){const used=groups().map(x=>data.colors[x]);let i=0;while(used.includes(i))i++;data.colors[g]=i}
-  return COLORS[data.colors[g]%COLORS.length];
-};
+const freshColor=()=>{const used=groups().map(g=>data.colors[g]);return COLORS.find(c=>!used.includes(c))||COLORS[groups().length%COLORS.length]};
+const color=g=>g?data.colors[g]||freshColor():'#ffffff';
+// Outline shade: darker for light colors, lighter for dark ones
+function shade(h){
+  const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), light=c[0]*.3+c[1]*.59+c[2]*.11>120;
+  return '#'+c.map(v=>Math.round(light?v*.68:v+(255-v)*.5).toString(16).padStart(2,'0')).join('');
+}
 const subKey=(g,s)=>JSON.stringify([g,s]);
 const isHidden=f=>data.hidden.includes(f.group||'')||(f.sub&&data.hidden.includes(subKey(f.group,f.sub)));
 const show=f=>data.hidden=data.hidden.filter(k=>k!==(f.group||'')&&k!==subKey(f.group,f.sub));
 
-// Area on a flat plane fitted to the field's latitude (WGS84 metres per degree)
+// Measuring: metres per degree at a latitude (WGS84)
+function scale(lat){const a=lat*Math.PI/180;return{y:111132.92-559.82*Math.cos(2*a)+1.175*Math.cos(4*a),x:111412.84*Math.cos(a)-93.5*Math.cos(3*a)+.118*Math.cos(5*a)}}
 function acres(p){
   if(p.length<3)return 0;
-  const a=p.reduce((s,q)=>s+q[0],0)/p.length*Math.PI/180;
-  const my=111132.92-559.82*Math.cos(2*a)+1.175*Math.cos(4*a);
-  const mx=111412.84*Math.cos(a)-93.5*Math.cos(3*a)+.118*Math.cos(5*a);
-  let s=0;
+  const m=scale(p.reduce((s,q)=>s+q[0],0)/p.length);let s=0;
   p.forEach((q,i)=>{const r=p[(i+1)%p.length];s+=(q[1]-p[0][1])*(r[0]-p[0][0])-(r[1]-p[0][1])*(q[0]-p[0][0])});
-  return Math.abs(s*mx*my/2)/4046.8564224;
+  return Math.abs(s*m.x*m.y/2)/4046.8564224;
 }
+function feet(p){let s=0;for(let i=1;i<p.length;i++){const m=scale((p[i][0]+p[i-1][0])/2);s+=Math.hypot((p[i][0]-p[i-1][0])*m.y,(p[i][1]-p[i-1][1])*m.x)}return s/.3048}
 const ac=n=>n.toFixed(n<100?2:1)+' ac';
+const ft=n=>n<2640?Math.round(n).toLocaleString()+' ft':(n/5280).toFixed(2)+' mi';
+const size=f=>f.kind==='pin'?'':f.kind==='line'?ft(feet(f.pts)):ac(acres(f.pts));
+const least=k=>k==='pin'?1:k==='line'?2:3;
+const NAME={line:'Distance',pin:'Marker'};
+
+// Nearest spot on the field's edge: position, edge angle, and distance in screen pixels
+function snap(q,pts){
+  const w=p=>[p[1]/360,-Math.log(Math.tan(Math.PI/4+p[0]*Math.PI/360))/(2*Math.PI)];
+  const o=w(q);let best=null;
+  pts.forEach((a,i)=>{
+    const b=pts[(i+1)%pts.length],A=w(a),B=w(b),dx=B[0]-A[0],dy=B[1]-A[1],l=dx*dx+dy*dy;
+    const t=l?Math.max(0,Math.min(1,((o[0]-A[0])*dx+(o[1]-A[1])*dy)/l)):0;
+    const d=Math.hypot(o[0]-A[0]-t*dx,o[1]-A[1]-t*dy);
+    if(!best||d<best.d)best={d,p:[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],angle:Math.atan2(dy,dx)*180/Math.PI};
+  });
+  best.px=best.d*256*2**map.getZoom();return best;
+}
+
+const svg=p=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`, path=(d,x='')=>svg(`<path d="${d}" ${x}/>`);
+const PIN='M12 21.5s7-6.2 7-11.6A7 7 0 0 0 5 9.900c0 5.400 7 11.600 7 11.600z';
+const ICON={plus:path('M12 5v14M5 12h14'),x:path('M6 6l12 12M18 6L6 18'),ok:path('M5 13l4.500 4.500L19 7'),
+undo:path('M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3'),redo:path('M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3'),
+bin:path('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5'),
+poly:path('M5 8l8-4 7 7-4 9-10-2z'),line:path('M3 17l6-9 6 8 6-9','stroke-dasharray="0.1 4" stroke-width="3"'),
+pin:svg(`<path d="${PIN}"/><circle cx="12" cy="10" r="2.500"/>`),
+list:path('M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01'),find:svg('<circle cx="11" cy="11" r="6.500"/><path d="M16 16l5 5"/>'),
+me:svg('<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>'),
+shape:path('M4 20l1-5L16 4l4 4L9 19z'),
+eye:svg('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+off:path('M4 4l16 16M9.500 5.300A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3 3.600M6 7.500A17 17 0 0 0 2 12s4 7 10 7a10 10 0 0 0 4-.900')};
+$('find').innerHTML=ICON.find;$('me').innerHTML=ICON.me;
 
 const map=L.map('map',{zoomControl:false,maxZoom:21,doubleClickZoom:false});
 const E='https://server.arcgisonline.com/ArcGIS/rest/services/';
-L.tileLayer(E+'World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:18,attribution:'Imagery: Esri, Maxar, Earthstar Geographics'}).addTo(map);
-L.tileLayer(E+'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:18,opacity:.7}).addTo(map);
+// Satellite tiles. Sharp screens get one level more detail; where a detailed tile is missing, the coarser one is enlarged
+const HD=devicePixelRatio>1?1:0;
+const Sat=L.GridLayer.extend({createTile(c,done){
+  const box=document.createElement('div'), img=new Image(), ts=this.getTileSize().x;
+  box.style.overflow='hidden';img.alt='';img.style.position='absolute';box.append(img);
+  let up=0;
+  const load=()=>{const k=2**up;
+    img.style.width=img.style.height=ts*k+'px';img.style.left=-(c.x%k)*ts+'px';img.style.top=-(c.y%k)*ts+'px';
+    img.src=`${E}World_Imagery/MapServer/tile/${c.z+HD-up}/${Math.floor(c.y/k)}/${Math.floor(c.x/k)}?blankTile=false`};
+  img.onload=()=>done(null,box);
+  img.onerror=()=>{if(up<4&&c.z+HD-up>1){up++;load()}else done(new Error('tile'),box)};
+  load();return box;
+}});
+new Sat({tileSize:HD?128:256,maxZoom:21,maxNativeZoom:19-HD,attribution:'Imagery: Esri, Maxar, Earthstar Geographics'}).addTo(map);
+L.tileLayer(E+'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:18,opacity:.6}).addTo(map);
 L.tileLayer(E+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:18}).addTo(map);
 data.view?map.setView(data.view.c,data.view.z):map.setView([39.5,-95],4);
-map.on('moveend',()=>{const c=map.getCenter();data.view={c:[c.lat,c.lng],z:map.getZoom()};save()});
+const far=()=>$('map').classList.toggle('far',map.getZoom()<13);far();
+map.on('moveend',()=>{far();const c=map.getCenter();data.view={c:[c.lat,c.lng],z:map.getZoom()};save()});
 const shapes=L.layerGroup().addTo(map), edit=L.layerGroup().addTo(map);
 
+const gateIcon=(a,big,sel)=>{const d='M8 3v18M16 3v18',n=big?44:26;return L.divIcon({className:'gate'+(sel?' sel':''),iconSize:[n,n],html:`<svg viewBox="0 0 24 24" style="transform:rotate(${a.toFixed(1)}deg)"><path d="${d}"/><path d="${d}"/></svg>`})};
+const pinIcon=c=>L.divIcon({className:'pin',iconSize:[36,36],iconAnchor:[18,33],html:`<svg viewBox="0 0 24 24" style="color:${shade(c)}"><path d="${PIN}" fill="${c}"/><circle cx="12" cy="10" r="2.500" fill="#16201a" stroke="none"/></svg>`});
+const lineStyle=c=>({color:c,weight:4,dashArray:'1 9',lineCap:'round'});
 function drawFields(){
   shapes.clearLayers();
   for(const f of data.fields){
     if(isHidden(f)||draft?.id===f.id)continue;
-    L.polygon(f.pts,{color:color(f.group),weight:3,fillOpacity:.22})
-     .bindTooltip(esc(f.name)+'<br>'+ac(acres(f.pts)),{permanent:true,direction:'center',className:'tag'})
-     .on('click',e=>{L.DomEvent.stopPropagation(e);draft?tap(e):openField(f)}).addTo(shapes);
+    const c=color(f.group);
+    const o=f.kind==='pin'?L.marker(f.pts[0],{icon:pinIcon(c)}):f.kind==='line'?L.polyline(f.pts,lineStyle(c)):L.polygon(f.pts,{color:shade(c),weight:3,fillColor:c,fillOpacity:.25});
+    o.bindTooltip(esc(f.name)+(size(f)?'<br>'+size(f):''),{permanent:true,direction:f.kind==='pin'?'bottom':'center',className:'tag'})
+     .on('click',e=>{L.DomEvent.stopPropagation(e);draft?tap(e):openItem(f)}).addTo(shapes);
+    for(const g of f.gates||[]){const s=snap(g,f.pts);L.marker(s.p,{icon:gateIcon(s.angle),interactive:false}).addTo(shapes)}
   }
 }
-const remember=()=>{draft.undo.push(JSON.stringify(draft.pts));draft.redo=[]};
+
+const shot=()=>JSON.stringify([draft.pts,draft.gates]);
+const remember=()=>{draft.undo.push(shot());draft.redo=[]};
+const step=(from,to)=>{const d=draft;d[to].push(shot());[d.pts,d.gates]=JSON.parse(d[from].pop());d.sel=-1;drawDraft()};
 function tap(e){
-  if(!draft){if(open){open=false;render()}return}
-  if(draft.step!=='draw')return;
-  if(!draft.adding){draft.sel=-1;drawDraft();return}
-  remember();draft.sel=-1;draft.pts.push([e.latlng.lat,e.latlng.lng]);drawDraft();
+  const d=draft, q=[e.latlng.lat,e.latlng.lng];
+  if(!d){if(open||menu){open=menu=false;render()}return}
+  if(d.step==='gate'){
+    if(d.sel>=0){d.sel=-1;return drawDraft()}
+    const s=snap(q,d.pts);
+    if(s.px>45)return say('Tap on the edge of the field');
+    remember();d.gates.push(s.p);return drawDraft();
+  }
+  if(d.step!=='draw')return;
+  if(d.kind==='pin'){remember();d.pts=[q];return d.adding?finish():drawDraft()}
+  if(!d.adding){d.sel=-1;return drawDraft()}
+  remember();d.sel=-1;d.pts.push(q);drawDraft();
 }
 map.on('click',tap);
 
 let outline;
+const dcolor=()=>draft.color||color(draft.group);
 function drawDraft(){
-  edit.clearLayers();
+  edit.clearLayers();outline=null;
   const d=draft;if(!d)return;
-  outline=(d.pts.length>2?L.polygon:L.polyline)(d.pts,{color:'#fff',weight:3,dashArray:'6 6',fillColor:color(d.group),fillOpacity:.25,interactive:false}).addTo(edit);
-  if(d.pts.length>2)outline.bindTooltip(ac(acres(d.pts)),{permanent:true,direction:'center',className:'tag'}).openTooltip();
-  if(d.step!=='draw')return;
-  const icon=c=>L.divIcon({className:'pt '+c,html:'<i></i>',iconSize:[40,40]});
-  d.pts.forEach((p,i)=>{
-    L.marker(p,{icon:icon(i===d.sel?'sel':''),draggable:true,zIndexOffset:500})
-     .on('dragstart',remember)
-     .on('drag',e=>{d.pts[i]=[e.latlng.lat,e.latlng.lng];moved()})
-     .on('dragend',()=>{d.sel=i;drawDraft()})
-     .on('click',()=>{d.sel=d.sel===i?-1:i;drawDraft()}).addTo(edit);
-    if(d.pts.length>2){
-      const n=d.pts[(i+1)%d.pts.length], m=[(p[0]+n[0])/2,(p[1]+n[1])/2];
-      let added=false;
-      const add=q=>{if(!added){remember();d.pts.splice(i+1,0,q);added=true}else d.pts[i+1]=q};
-      L.marker(m,{icon:icon('mid'),draggable:true})
-       .on('drag',e=>{add([e.latlng.lat,e.latlng.lng]);moved()})
-       .on('dragend',()=>{d.sel=i+1;drawDraft()})
-       .on('click',()=>{add(m);d.sel=i+1;drawDraft()}).addTo(edit);
-    }
+  const c=dcolor(), n=d.pts.length, drawing=d.step==='draw';
+  const redraw=()=>{outline?.setLatLngs(d.pts);if(n>=least(d.kind)&&size(d))outline?.setTooltipContent(size(d)).openTooltip()};
+  if(d.kind==='pin'){
+    if(n)L.marker(d.pts[0],{icon:pinIcon(c),draggable:drawing}).on('dragstart',remember).on('dragend',e=>{const q=e.target.getLatLng();d.pts=[[q.lat,q.lng]];drawDraft()}).addTo(edit);
+    return tools();
+  }
+  const st=d.kind==='line'?lineStyle(c):{color:shade(c),weight:3,dashArray:drawing?'6 6':null,fillColor:c,fillOpacity:.25};
+  outline=(d.kind!=='line'&&n>2?L.polygon:L.polyline)(d.pts,{...st,interactive:false}).addTo(edit);
+  if(n>=least(d.kind))outline.bindTooltip(size(d),{permanent:true,direction:'center',className:'tag'}).openTooltip();
+  if(!drawing)d.gates.forEach((g,i)=>{
+    const s=snap(g,d.pts), on=d.step==='gate';
+    const m=L.marker(s.p,{icon:gateIcon(s.angle,on,i===d.sel),interactive:on,draggable:on}).addTo(edit);
+    if(on)m.on('dragstart',remember).on('dragend',e=>{const q=e.target.getLatLng();d.gates[i]=snap([q.lat,q.lng],d.pts).p;d.sel=i;drawDraft()}).on('click',()=>{d.sel=d.sel===i?-1:i;drawDraft()});
   });
+  if(drawing){
+    const icon=c=>L.divIcon({className:'pt '+c,html:'<i></i>',iconSize:[40,40]});
+    d.pts.forEach((p,i)=>{
+      L.marker(p,{icon:icon(i===d.sel?'sel':''),draggable:true,zIndexOffset:500})
+       .on('dragstart',remember)
+       .on('drag',e=>{d.pts[i]=[e.latlng.lat,e.latlng.lng];redraw()})
+       .on('dragend',()=>{d.sel=i;drawDraft()})
+       .on('click',()=>{d.sel=d.sel===i?-1:i;drawDraft()}).addTo(edit);
+      if(n<least(d.kind)||(d.kind==='line'&&i===n-1))return;
+      const b=d.pts[(i+1)%n], mid=[(p[0]+b[0])/2,(p[1]+b[1])/2];let added=false;
+      const add=q=>{if(!added){remember();d.pts.splice(i+1,0,q);added=true}else d.pts[i+1]=q};
+      L.marker(mid,{icon:icon('mid'),draggable:true})
+       .on('drag',e=>{add([e.latlng.lat,e.latlng.lng]);redraw()})
+       .on('dragend',()=>{d.sel=i+1;drawDraft()})
+       .on('click',()=>{add(mid);d.sel=i+1;drawDraft()}).addTo(edit);
+    });
+  }
   tools();
 }
-function moved(){
-  outline.setLatLngs(draft.pts);
-  if(draft.pts.length>2)outline.setTooltipContent(ac(acres(draft.pts))).openTooltip();
-}
-const svg=p=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`;
-const ICON={plus:svg('M12 5v14M5 12h14'),x:svg('M6 6l12 12M18 6L6 18'),ok:svg('M5 13l4.5 4.5L19 7'),undo:svg('M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3'),redo:svg('M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3'),bin:svg('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5')};
-const step=(from,to)=>{const d=draft;d[to].push(JSON.stringify(d.pts));d.pts=JSON.parse(d[from].pop());d.sel=-1;drawDraft()};
 
-// Floating buttons: + and the field list normally; undo, redo and delete while drawing
+// Floating buttons
 function tools(){
-  const d=draft, drawing=d?.step==='draw', m=$('main'), l=$('left');
-  $('corner').hidden=l.hidden=d?!drawing:open;
-  $('top').hidden=!!d;
-  const full=drawing&&d.pts.length>2;
-  m.className='ic'+(full?' done':'');
-  m.innerHTML=!drawing?ICON.plus:full?ICON.ok:ICON.x;
-  m.setAttribute('aria-label',!drawing?'Create a field':full?'Finish shape':'Cancel');
-  if(drawing){
-    l.innerHTML=`<button class="ic" id="undo" aria-label="Undo"${d.undo.length?'':' disabled'}>${ICON.undo}</button><button class="ic" id="redo" aria-label="Redo"${d.redo.length?'':' disabled'}>${ICON.redo}</button>${d.sel>=0?`<button class="ic" id="delpt" aria-label="Delete corner">${ICON.bin}</button>`:''}`;
+  const d=draft, busy=d&&d.step!=='info', m=$('main'), l=$('left');
+  $('corner').hidden=l.hidden=d?!busy:open;
+  $('top').hidden=!!d;$('menu').hidden=!menu;
+  const ready=busy&&(d.step==='gate'||d.pts.length>=least(d.kind));
+  m.className='ic'+(ready?' done':'');
+  m.innerHTML=ready?ICON.ok:busy||menu?ICON.x:ICON.plus;
+  m.setAttribute('aria-label',ready?'Done':busy?'Cancel':menu?'Close menu':'Add');
+  if(busy){
+    const del=d.sel>=0;
+    l.innerHTML=`<button class="ic" id="undo" aria-label="Undo"${d.undo.length?'':' disabled'}>${ICON.undo}</button><button class="ic" id="redo" aria-label="Redo"${d.redo.length?'':' disabled'}>${ICON.redo}</button>${del?`<button class="ic" id="delpt" aria-label="Delete selected">${ICON.bin}</button>`:''}`;
     $('undo').onclick=()=>step('undo','redo');
     $('redo').onclick=()=>step('redo','undo');
-    if(d.sel>=0)$('delpt').onclick=()=>{remember();d.pts.splice(d.sel,1);d.sel=-1;drawDraft()};
+    if(del)$('delpt').onclick=()=>{remember();(d.step==='gate'?d.gates:d.pts).splice(d.sel,1);d.sel=-1;drawDraft()};
   }else{
-    l.innerHTML=`<button id="list">${data.fields.length} field${data.fields.length===1?'':'s'}</button>`;
-    $('list').onclick=()=>{open=true;render()};
+    l.innerHTML=`<button class="ic" id="all" aria-label="Your fields">${ICON.list}</button>`;
+    $('all').onclick=()=>{open=true;menu=false;render()};
   }
 }
+$('menu').innerHTML=[['','poly','Create field'],['line','line','Measure distance'],['pin','pin','Add marker']].map(([k,i,t])=>`<button class="ic" data-k="${k}" aria-label="${t}">${ICON[i]}</button>`).join('');
+$('menu').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  const k=b.dataset.k;
+  if(map.getZoom()<13)return say('Zoom in closer first');
+  begin({id:null,kind:k,name:'',group:'',sub:'',notes:'',pts:[],gates:[],adding:true,step:'draw'});
+  say(k==='pin'?'Tap where the marker goes':k==='line'?'Tap points along the path':'Tap each corner of the field');
+});
 $('main').onclick=()=>{
-  if(!draft){
-    if(map.getZoom()<13)return say('Zoom in close to your field first');
-    begin({id:null,name:'',group:'',sub:'',notes:'',pts:[],adding:true,step:'draw'});
-    say('Tap each corner of the field');
-  }else if(draft.pts.length>2){draft.step='info';draft.adding=false;draft.sel=-1;$('msg').hidden=true;render();drawDraft();fit(draft.pts)}
+  const d=draft;
+  if(!d){menu=!menu;return tools()}
+  if(d.step==='gate'||d.pts.length>=least(d.kind))finish();
+  else if(d.id)openItem(data.fields.find(f=>f.id===d.id));
   else stop();
 };
-function begin(d){draft={...d,sel:-1,undo:[],redo:[]};open=false;drawFields();render();drawDraft()}
-function openField(f){begin({id:f.id,name:f.name,group:f.group||'',sub:f.sub||'',notes:f.notes||'',pts:f.pts.map(p=>[...p]),adding:false,step:'info'});fit(f.pts)}
+function finish(){const d=draft;d.step='info';d.adding=false;d.sel=-1;d.undo=[];d.redo=[];d.gates=d.gates.map(g=>snap(g,d.pts).p);$('msg').hidden=true;render();drawDraft()}
+function begin(d){draft={...d,row:'',color:null,sel:-1,undo:[],redo:[]};open=menu=false;drawFields();render();drawDraft()}
+function openItem(f){begin({id:f.id,kind:f.kind||'',name:f.name,group:f.group||'',sub:f.sub||'',notes:f.notes||'',pts:f.pts.map(p=>[...p]),gates:(f.gates||[]).map(p=>[...p]),adding:false,step:'info'})}
 function stop(){draft=null;edit.clearLayers();drawFields();render()}
-const fit=p=>map.fitBounds(L.latLngBounds(p),{paddingTopLeft:[40,40],paddingBottomRight:[40,innerWidth<760?Math.min($('sheet').offsetHeight,innerHeight*.62)+20:40],maxZoom:18});
 
 function render(){
-  const s=$('sheet');
-  s.hidden=draft?draft.step!=='info':!open;
-  if(!s.hidden)draft?info(s):list(s);
+  $('info').hidden=draft?.step!=='info';$('list').hidden=!!draft||!open;
+  if(!$('info').hidden)info();
+  if(!$('list').hidden)list();
   tools();
 }
-function info(s){
-  const d=draft;
-  // A picker with an "add new" choice that opens a text box
-  const pick=(id,label,none,opts,val)=>{
-    const isNew=val&&!opts.includes(val);
-    return `<label for="${id}">${label}</label><select id="${id}"><option value="">${none}</option>${opts.map((o,i)=>`<option value="${i}"${o===val?' selected':''}>${esc(o)}</option>`).join('')}<option value="new"${isNew?' selected':''}>+ Add new</option></select><input id="${id}New" aria-label="New ${label.toLowerCase()} name" placeholder="New ${label.toLowerCase()} name" autocomplete="off" style="margin-top:6px" value="${isNew?esc(val):''}"${isNew?'':' hidden'}>`;
+function info(){
+  const d=draft, s=$('info'), what=NAME[d.kind]||'Field';
+  const cell=(id,label,val,extra='')=>`<div class="cell" id="${id}Cell">${extra}<button id="${id}" aria-expanded="${d.row===id}"><span>${label}:</span><b id="${id}Val">${esc(val)}</b><span id="${id}Plus" style="margin-left:auto"${val&&id!=='gt'?' hidden':''}>${ICON.plus}</span></button></div>`;
+  const opts=d.row==='gr'?groups():d.row==='sb'?subs(d.group):[], cur=d.row==='gr'?d.group:d.sub;
+  s.innerHTML=`<div class="row"><input type="text" id="nm" placeholder="${what} name" aria-label="${what} name" autocomplete="off" value="${esc(d.name)}"><span class="num">${size(d)}</span></div>
+<div class="cells">${cell('gr','Group',d.group,`<input type="color" id="col" aria-label="Group color" value="${dcolor()}"${d.group?'':' hidden'}>`)}${cell('sb','Subgroup',d.sub)}${d.kind?'':cell('gt','Entrances',d.gates.length||'')}${cell('nt','Description',d.notes)}</div>
+${d.row==='gr'||d.row==='sb'?`<div class="opts"><input type="text" id="new" placeholder="New name" aria-label="New name" autocomplete="off" value="${opts.includes(cur)?'':esc(cur)}">${opts.map((o,i)=>`<button data-o="${i}"${o===cur?' class="on"':''}>${esc(o)}</button>`).join('')}</div>`:''}
+${d.row==='nt'?`<textarea id="notes" aria-label="Description" placeholder="Description">${esc(d.notes)}</textarea>`:''}
+<div class="row acts"><button class="left" id="del" aria-label="${d.id?'Delete':'Discard'}">${ICON.bin}</button>${d.id?`<button id="cancel" aria-label="Close without saving">${ICON.x}</button>`:''}<button id="shape" aria-label="Edit shape">${ICON.shape}</button><button class="yes" id="ok" aria-label="Save">${ICON.ok}</button></div>`;
+  $('sbCell').style.visibility=d.group?'':'hidden';
+  // Typing updates the panel in place, so a tap on Save is never lost to a redraw
+  const put=(id,v)=>{$(id+'Val').textContent=v;$(id+'Plus').hidden=!!v};
+  const setGroup=v=>{
+    if(v===d.group)return;
+    d.group=v;d.sub='';d.color=null;put('gr',v);put('sb','');
+    $('sbCell').style.visibility=v?'':'hidden';$('col').hidden=!v;$('col').value=dcolor();drawDraft();
   };
-  s.innerHTML=`<div class="row"><span class="big" style="flex:1">${ac(acres(d.pts))}</span><button id="shape" style="flex:none">Edit shape</button></div>
-<label for="nm">Field name</label><input id="nm" autocomplete="off" value="${esc(d.name)}">
-${pick('gr','Group','No group',groups(),d.group)}
-<div id="subBox"></div>
-<label for="nt">Description</label><textarea id="nt" rows="2">${esc(d.notes)}</textarea>
-<div class="row" style="margin-top:14px"><button id="cancel">${d.id?'Close':'Discard'}</button><button id="ok" class="go">Save field</button></div>
-${d.id?'<div class="row" style="margin-top:8px"><button id="del" class="bad">Delete field</button></div>':''}`;
-  const wire=(id,opts,set)=>{
-    const sel=$(id), box=$(id+'New');
-    sel.onchange=()=>{const n=sel.value==='new';box.hidden=!n;set(n?box.value.trim():sel.value===''?'':opts[sel.value]);if(n)box.focus()};
-    box.oninput=()=>set(box.value.trim());
-  };
-  const subBox=()=>{
-    if(!d.group){$('subBox').innerHTML='';return}
-    const o=subs(d.group);
-    $('subBox').innerHTML=pick('sb','Subgroup','No subgroup',o,d.sub);
-    wire('sb',o,v=>d.sub=v);
-  };
-  wire('gr',groups(),v=>{const had=!!d.group, typing=$('gr').value==='new';d.group=v;if(!typing||!v)d.sub='';if(!typing||had!==!!v)subBox()});
-  subBox();
+  for(const r of['gr','sb','nt'])$(r).onclick=()=>{d.row=d.row===r?'':r;info();(r==='nt'?$('notes'):opts.length?null:$('new'))?.focus()};
+  if(!d.kind)$('gt').onclick=()=>{d.step='gate';d.sel=-1;d.undo=[];d.redo=[];render();drawDraft();say('Tap the edge of the field to add an entrance')};
+  const set=v=>{if(d.row==='gr')setGroup(v);else{d.sub=v;put('sb',v)}};
+  if($('new')){
+    $('new').oninput=e=>{set(e.target.value.trim());s.querySelectorAll('.on').forEach(b=>b.className='')};
+    $('new').onkeydown=e=>{if(e.key==='Enter'){d.row='';info()}};
+  }
+  s.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{const o=opts[b.dataset.o];set(o===cur?'':o);d.row='';info()});
+  if($('notes'))$('notes').oninput=e=>{d.notes=e.target.value;put('nt',d.notes)};
   $('nm').oninput=e=>d.name=e.target.value;
-  $('nt').oninput=e=>d.notes=e.target.value;
-  $('shape').onclick=()=>{d.step='draw';render();drawDraft()};
-  $('cancel').onclick=()=>{if(d.id||confirm('Discard this field?'))stop()};
+  $('col').oninput=e=>{d.color=e.target.value;drawDraft()};
+  $('shape').onclick=()=>{d.step='draw';d.sel=-1;d.undo=[];d.redo=[];render();drawDraft()};
+  if(d.id)$('cancel').onclick=stop;
+  $('del').onclick=()=>{if(confirm((d.id?'Delete':'Discard')+' this '+what.toLowerCase()+'?')){if(d.id){data.fields=data.fields.filter(f=>f.id!==d.id);save()}stop()}};
   $('ok').onclick=()=>{
-    const f={id:d.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:d.name.trim()||'Field '+(data.fields.length+1),group:d.group,sub:d.group?d.sub:'',notes:d.notes,pts:d.pts};
+    const same=data.fields.filter(f=>(f.kind||'')===d.kind).length;
+    const f={id:d.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:d.name.trim()||what+' '+(same+1),group:d.group,sub:d.group?d.sub:'',notes:d.notes.trim(),pts:d.pts};
+    if(d.kind)f.kind=d.kind;else f.gates=d.gates;
+    if(f.group)data.colors[f.group]=dcolor();
     const i=data.fields.findIndex(x=>x.id===f.id);
     i<0?data.fields.push(f):data.fields[i]=f;
-    color(f.group);show(f);save();stop();say(f.name+' saved');
+    show(f);save();stop();say(f.name+' saved');
   };
-  if(d.id)$('del').onclick=()=>{if(confirm('Delete this field?')){data.fields=data.fields.filter(f=>f.id!==d.id);save();stop()}};
 }
-function list(s){
-  const sum=a=>ac(a.reduce((t,f)=>t+acres(f.pts),0));
+function list(){
+  const s=$('list'), total=a=>a.reduce((t,f)=>t+(f.kind?0:acres(f.pts)),0), sum=a=>total(a)?ac(total(a)):'';
   const keys=[];
-  const head=(key,name,a,sw,cls)=>{const i=keys.push(key)-1;return `<div class="grp ${cls}"><input type="checkbox" id="g${i}" data-g="${i}"${data.hidden.includes(key)?'':' checked'}>${sw}<b><label for="g${i}" style="margin:0;font-size:16px;color:inherit">${esc(name)}</label></b><span class="dim">${a.length}, ${sum(a)}</span></div>`};
-  const rows=(a,c)=>a.map(f=>`<button class="fld ${c}" data-f="${esc(f.id)}"><span>${esc(f.name)}</span><span class="dim">${ac(acres(f.pts))}</span></button>`).join('');
+  const head=(key,name,a,sw,cls)=>{const i=keys.push(key)-1,off=data.hidden.includes(key);return `<div class="row grp ${cls}">${sw}<span>${esc(name)}</span><span>${sum(a)}</span><button data-g="${i}" aria-label="${off?'Show':'Hide'} ${esc(name)}">${off?ICON.off:ICON.eye}</button></div>`};
+  const rows=(a,c)=>a.map(f=>`<button class="fld ${c}" data-f="${esc(f.id)}"><span>${esc(f.name)}</span><span>${size(f)||'Marker'}</span></button>`).join('');
   const all=groups();if(data.fields.some(f=>!f.group))all.push('');
-  s.innerHTML=`<div class="row"><h2>${data.fields.length?sum(data.fields)+' total':'No fields yet'}</h2><button id="shut" style="flex:none">Close</button></div>`+
-  (data.fields.length?'':'<p class="dim">Close this, zoom in on a field and tap the plus.</p>')+
-  all.map(g=>{const a=data.fields.filter(f=>(f.group||'')===g);
-    return head(g,g||'No group',a,`<span class="sw" style="background:${color(g)}"></span>`,'')+rows(a.filter(f=>!f.sub),'')+
-    (g?subs(g).map(x=>{const b=a.filter(f=>f.sub===x);return head(subKey(g,x),x,b,'','sub')+rows(b,'in')}).join(''):'')}).join('')+
-  `<div class="row" style="margin-top:16px"><button id="out"${data.fields.length?'':' disabled'}>Back up</button><button id="in">Restore</button></div><p class="dim">Fields are saved only in this browser. Back up often to keep a copy.</p>`;
+  s.innerHTML=`<div class="row"><span class="num" style="flex:1">${data.fields.length?sum(data.fields)||data.fields.length+' saved':'Nothing saved yet'}</span><button class="txt" id="out"${data.fields.length?'':' disabled'}>Back up</button><button class="txt" id="in">Restore</button><button id="shut" aria-label="Close" style="height:42px;width:34px">${ICON.x}</button></div>`+
+  all.map((g,gi)=>{const a=data.fields.filter(f=>(f.group||'')===g);
+    return head(g,g||'Ungrouped',a,g?`<input type="color" data-c="${gi}" aria-label="Color of ${esc(g)}" value="${color(g)}">`:'','')+rows(a.filter(f=>!f.sub),'')+
+    (g?subs(g).map(x=>{const b=a.filter(f=>f.sub===x);return head(subKey(g,x),x,b,'','sub')+rows(b,'in')}).join(''):'')}).join('');
   $('shut').onclick=()=>{open=false;render()};
-  s.querySelectorAll('[data-g]').forEach(c=>c.onchange=()=>{const k=keys[c.dataset.g];data.hidden=c.checked?data.hidden.filter(x=>x!==k):[...data.hidden,k];save();drawFields()});
-  s.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>openField(data.fields.find(x=>x.id===b.dataset.f)));
+  s.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const k=keys[b.dataset.g];data.hidden=data.hidden.includes(k)?data.hidden.filter(x=>x!==k):[...data.hidden,k];save();drawFields();list()});
+  s.querySelectorAll('[data-c]').forEach(c=>c.oninput=()=>{data.colors[all[c.dataset.c]]=c.value;save();drawFields()});
+  s.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{
+    const f=data.fields.find(x=>x.id===b.dataset.f);openItem(f);
+    f.kind==='pin'?map.setView(f.pts[0],Math.max(16,map.getZoom())):map.fitBounds(L.latLngBounds(f.pts),{paddingTopLeft:[40,50],paddingBottomRight:[40,innerWidth<760?$('info').offsetHeight+30:40],maxZoom:18});
+  });
   $('out').onclick=backup;$('in').onclick=()=>$('file').click();
 }
-new ResizeObserver(()=>document.documentElement.style.setProperty('--sheet',$('sheet').offsetHeight+'px')).observe($('sheet'));
 
 async function backup(){
-  const gj={type:'FeatureCollection',features:data.fields.map(f=>({type:'Feature',properties:{name:f.name,group:f.group,subgroup:f.sub||'',notes:f.notes,acres:+acres(f.pts).toFixed(2)},geometry:{type:'Polygon',coordinates:[[...f.pts,f.pts[0]].map(p=>[p[1],p[0]])]}}))};
+  const ll=p=>[p[1],p[0]];
+  const gj={type:'FeatureCollection',features:data.fields.map(f=>({type:'Feature',
+    properties:{name:f.name,group:f.group,subgroup:f.sub||'',color:f.group?color(f.group):'',notes:f.notes,...(f.kind==='pin'?{}:f.kind==='line'?{feet:Math.round(feet(f.pts))}:{acres:+acres(f.pts).toFixed(2),entrances:(f.gates||[]).map(ll)})},
+    geometry:f.kind==='pin'?{type:'Point',coordinates:ll(f.pts[0])}:f.kind==='line'?{type:'LineString',coordinates:f.pts.map(ll)}:{type:'Polygon',coordinates:[[...f.pts,f.pts[0]].map(ll)]}}))};
   const txt=JSON.stringify(gj), file=new File([txt],'fields.json',{type:'application/json'});
   if(/iPhone|iPad|Android/.test(navigator.userAgent)&&navigator.canShare?.({files:[file]})){
     try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}
@@ -269,33 +371,41 @@ async function backup(){
 }
 $('file').onchange=async e=>{
   const file=e.target.files[0];e.target.value='';if(!file)return;
+  const ll=p=>[+p[1],+p[0]], ok=a=>a.flat().every(isFinite);
   try{
     const gj=JSON.parse(await file.text());let n=0,skip=0;
     for(const x of gj.features||[gj]){
-      const g=x.geometry||{}, polys=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];
-      for(const c of polys){
-        const pts=c[0].slice(0,-1).map(p=>[+p[1],+p[0]]);
-        if(pts.length<3||pts.flat().some(v=>!isFinite(v)))continue;
-        if(data.fields.some(f=>JSON.stringify(f.pts)===JSON.stringify(pts))){skip++;continue}
-        const p=x.properties||{}, group=String(p.group||'');
-        data.fields.push({id:Date.now().toString(36)+'-'+data.fields.length,name:String(p.name||p.Name||'Field '+(data.fields.length+1)),group,sub:group?String(p.subgroup||''):'',notes:String(p.notes||''),pts});color(group);n++;
+      const g=x.geometry||{}, c=g.coordinates, p=x.properties||{};
+      const found=g.type==='Polygon'?[['',c[0].slice(0,-1)]]:g.type==='MultiPolygon'?c.map(q=>['',q[0].slice(0,-1)]):g.type==='LineString'?[['line',c]]:g.type==='Point'?[['pin',[c]]]:[];
+      for(const [kind,raw] of found){
+        const pts=raw.map(ll);
+        if(pts.length<least(kind)||!ok(pts))continue;
+        if(data.fields.some(f=>(f.kind||'')===kind&&JSON.stringify(f.pts)===JSON.stringify(pts))){skip++;continue}
+        const group=String(p.group||'');
+        if(group)data.colors[group]??=/^#[0-9a-f]{6}$/i.test(p.color)?p.color:freshColor();
+        const f={id:Date.now().toString(36)+'-'+data.fields.length+Math.random().toString(36).slice(2,5),name:String(p.name||p.Name||(NAME[kind]||'Field')+' '+(data.fields.length+1)),group,sub:group?String(p.subgroup||''):'',notes:String(p.notes||''),pts};
+        if(kind)f.kind=kind;else f.gates=Array.isArray(p.entrances)?p.entrances.map(ll).filter(q=>ok([q])):[];
+        data.fields.push(f);n++;
       }
     }
     save();drawFields();render();
-    say(n+' fields added'+(skip?', '+skip+' already here':''));
+    say(n+' added'+(skip?', '+skip+' already here':''));
     if(n)map.fitBounds(L.latLngBounds(data.fields.flatMap(f=>f.pts)),{maxZoom:16});
   }catch(err){say('That file could not be read')}
 };
+$('find').onclick=()=>{const q=$('q');if(q.hidden){q.hidden=false;q.focus()}else if(q.value.trim())$('top').requestSubmit();else q.hidden=true};
 $('top').onsubmit=async e=>{
   e.preventDefault();const q=$('q').value.trim();if(!q)return;$('q').blur();
+  const go=(a,b,z)=>{map.setView([a,b],z);$('q').hidden=true;$('q').value=''};
   const m=q.match(/^(-?\d+(?:\.\d+)?)[,\s]+(-?\d+(?:\.\d+)?)$/);
-  if(m&&Math.abs(m[1])<=90&&Math.abs(m[2])<=180){map.setView([+m[1],+m[2]],16);return}
+  if(m&&Math.abs(m[1])<=90&&Math.abs(m[2])<=180)return go(+m[1],+m[2],16);
   try{
     const r=await(await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q))).json();
-    r[0]?map.setView([+r[0].lat,+r[0].lon],14):say('No place found by that name');
+    r[0]?go(+r[0].lat,+r[0].lon,14):say('No place found by that name');
   }catch(err){say('Search is not available right now')}
 };
 $('me').onclick=()=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>map.setView([p.coords.latitude,p.coords.longitude],16),()=>say('Location is turned off for this site'),{enableHighAccuracy:true,timeout:10000}):say('Location is not available');
+addEventListener('focusout',()=>setTimeout(()=>scrollTo(0,0),50));
 drawFields();render();
 }
 </script>
