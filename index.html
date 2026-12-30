@@ -40,9 +40,18 @@ h2{font-size:17px;margin:0;flex:1}
 .pt.mid i{width:12px;height:12px;border-width:2px;opacity:.75}
 .leaflet-tooltip.tag{background:none;border:0;box-shadow:none;color:#fff;font:700 13px/1.2 system-ui,sans-serif;text-align:center;text-shadow:0 0 3px #000,0 0 3px #000,0 1px 5px #000}
 .leaflet-tooltip.tag::before{display:none}
-.leaflet-bottom{bottom:var(--sheet,90px)}
+.leaflet-bottom{bottom:var(--sheet,0px)}
 .leaflet-control-attribution{font-size:10px}
 @media(min-width:760px){.leaflet-bottom{bottom:0}}
+.float{position:fixed;z-index:900;bottom:calc(30px + env(safe-area-inset-bottom));display:flex;gap:6px}
+.float button{background:rgba(20,28,22,.5);color:#fff;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.35)}
+.float svg{width:22px;height:22px;display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#corner{right:14px}#left{left:14px}
+.float .ic{width:46px;padding:0;display:grid;place-items:center;border-radius:50%}
+#main.done{background:rgba(244,196,48,.85);color:#1b1b10}
+#list{font-size:14px;border-radius:23px}
+.sub{margin:0 0 0 16px;min-height:44px}
+.in{padding-left:20px}
 #msg{position:fixed;z-index:1100;top:calc(70px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#fff;color:#16201a;padding:10px 16px;border-radius:10px;font-weight:600;width:max-content;max-width:90vw}
 [hidden]{display:none!important}
 </style>
@@ -50,8 +59,10 @@ h2{font-size:17px;margin:0;flex:1}
 <body>
 <div id="map"></div>
 <form id="top"><input id="q" type="search" placeholder="Town, address or lat, long" aria-label="Find a place"><button>Find</button><button type="button" id="me" aria-label="Go to my location">Me</button></form>
+<div class="float" id="left"></div>
+<div class="float" id="corner"><button class="ic" id="main"></button></div>
 <div id="msg" role="status" hidden></div>
-<section id="sheet" aria-label="Fields"></section>
+<section id="sheet" aria-label="Fields" hidden></section>
 <input type="file" id="file" accept=".json,.geojson,application/json,application/geo+json" hidden>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -59,13 +70,25 @@ h2{font-size:17px;margin:0;flex:1}
 const $=i=>document.getElementById(i), KEY='fieldmap1';
 const COLORS=['#f4c430','#ff6b57','#4fc3f7','#b9e24b','#e58cff','#ff9f43','#5eead4','#ff8fb8'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let data={groups:['Chatterton','Hay/Alfalfa','Owned','Spurgon'],fields:[],hidden:[],view:null};
+let data={fields:[],hidden:[],colors:{},view:null};
 try{data={...data,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){}
+// Earlier versions kept a fixed group list; groups now come from the fields themselves
+if(data.groups){data.groups.forEach((g,i)=>{if(data.fields.some(f=>f.group===g))data.colors[g]??=i});delete data.groups}
 let draft=null, open=false, msgT;
 
 const say=t=>{$('msg').textContent=t;$('msg').hidden=false;clearTimeout(msgT);msgT=setTimeout(()=>$('msg').hidden=true,4000)};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){say('Could not save on this device. Use Back up.')}};
-const color=g=>COLORS[Math.max(0,data.groups.indexOf(g))%COLORS.length];
+const uniq=a=>[...new Set(a.filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+const groups=()=>uniq(data.fields.map(f=>f.group));
+const subs=g=>uniq(data.fields.filter(f=>f.group===g).map(f=>f.sub));
+const color=g=>{
+  if(!g)return '#ffffff';
+  if(data.colors[g]==null){const used=groups().map(x=>data.colors[x]);let i=0;while(used.includes(i))i++;data.colors[g]=i}
+  return COLORS[data.colors[g]%COLORS.length];
+};
+const subKey=(g,s)=>JSON.stringify([g,s]);
+const isHidden=f=>data.hidden.includes(f.group||'')||(f.sub&&data.hidden.includes(subKey(f.group,f.sub)));
+const show=f=>data.hidden=data.hidden.filter(k=>k!==(f.group||'')&&k!==subKey(f.group,f.sub));
 
 // Area on a flat plane fitted to the field's latitude (WGS84 metres per degree)
 function acres(p){
@@ -91,17 +114,18 @@ const shapes=L.layerGroup().addTo(map), edit=L.layerGroup().addTo(map);
 function drawFields(){
   shapes.clearLayers();
   for(const f of data.fields){
-    if(data.hidden.includes(f.group)||draft?.id===f.id)continue;
+    if(isHidden(f)||draft?.id===f.id)continue;
     L.polygon(f.pts,{color:color(f.group),weight:3,fillOpacity:.22})
      .bindTooltip(esc(f.name)+'<br>'+ac(acres(f.pts)),{permanent:true,direction:'center',className:'tag'})
-     .on('click',e=>{L.DomEvent.stopPropagation(e);draft?tap(e):start(f)}).addTo(shapes);
+     .on('click',e=>{L.DomEvent.stopPropagation(e);draft?tap(e):openField(f)}).addTo(shapes);
   }
 }
-const remember=()=>draft.undo.push(JSON.stringify(draft.pts));
+const remember=()=>{draft.undo.push(JSON.stringify(draft.pts));draft.redo=[]};
 function tap(e){
-  if(!draft)return;
+  if(!draft){if(open){open=false;render()}return}
+  if(draft.step!=='draw')return;
   if(!draft.adding){draft.sel=-1;drawDraft();return}
-  remember();draft.pts.push([e.latlng.lat,e.latlng.lng]);drawDraft();
+  remember();draft.sel=-1;draft.pts.push([e.latlng.lat,e.latlng.lng]);drawDraft();
 }
 map.on('click',tap);
 
@@ -110,11 +134,13 @@ function drawDraft(){
   edit.clearLayers();
   const d=draft;if(!d)return;
   outline=(d.pts.length>2?L.polygon:L.polyline)(d.pts,{color:'#fff',weight:3,dashArray:'6 6',fillColor:color(d.group),fillOpacity:.25,interactive:false}).addTo(edit);
+  if(d.pts.length>2)outline.bindTooltip(ac(acres(d.pts)),{permanent:true,direction:'center',className:'tag'}).openTooltip();
+  if(d.step!=='draw')return;
   const icon=c=>L.divIcon({className:'pt '+c,html:'<i></i>',iconSize:[40,40]});
   d.pts.forEach((p,i)=>{
     L.marker(p,{icon:icon(i===d.sel?'sel':''),draggable:true,zIndexOffset:500})
      .on('dragstart',remember)
-     .on('drag',e=>{d.pts[i]=[e.latlng.lat,e.latlng.lng];outline.setLatLngs(d.pts);stats()})
+     .on('drag',e=>{d.pts[i]=[e.latlng.lat,e.latlng.lng];moved()})
      .on('dragend',()=>{d.sel=i;drawDraft()})
      .on('click',()=>{d.sel=d.sel===i?-1:i;drawDraft()}).addTo(edit);
     if(d.pts.length>2){
@@ -122,77 +148,119 @@ function drawDraft(){
       let added=false;
       const add=q=>{if(!added){remember();d.pts.splice(i+1,0,q);added=true}else d.pts[i+1]=q};
       L.marker(m,{icon:icon('mid'),draggable:true})
-       .on('drag',e=>{add([e.latlng.lat,e.latlng.lng]);outline.setLatLngs(d.pts);stats()})
+       .on('drag',e=>{add([e.latlng.lat,e.latlng.lng]);moved()})
        .on('dragend',()=>{d.sel=i+1;drawDraft()})
        .on('click',()=>{add(m);d.sel=i+1;drawDraft()}).addTo(edit);
     }
   });
-  stats();
+  tools();
 }
-function stats(){
-  const d=draft;if(!d||!$('acres'))return;
-  $('acres').textContent=ac(acres(d.pts));
-  $('undo').disabled=!d.undo.length;
-  $('delpt').hidden=d.sel<0;
-  $('ok').disabled=d.pts.length<3;
-  $('tip').textContent=d.adding?(d.pts.length<3?'Tap each corner of the field, going around the edge.':'Keep tapping corners, or drag any dot to fix it.'):'Drag a dot to move it. Tap a small dot to add a corner.';
+function moved(){
+  outline.setLatLngs(draft.pts);
+  if(draft.pts.length>2)outline.setTooltipContent(ac(acres(draft.pts))).openTooltip();
 }
-function start(f){
-  draft=f?{id:f.id,name:f.name,group:f.group,notes:f.notes||'',pts:f.pts.map(p=>[...p]),adding:false}
-         :{id:null,name:'',group:data.last&&data.groups.includes(data.last)?data.last:data.groups[0],notes:'',pts:[],adding:true};
-  draft.sel=-1;draft.undo=[];
-  drawFields();render();drawDraft();
+const svg=p=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`;
+const ICON={plus:svg('M12 5v14M5 12h14'),x:svg('M6 6l12 12M18 6L6 18'),ok:svg('M5 13l4.5 4.5L19 7'),undo:svg('M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3'),redo:svg('M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3'),bin:svg('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5')};
+const step=(from,to)=>{const d=draft;d[to].push(JSON.stringify(d.pts));d.pts=JSON.parse(d[from].pop());d.sel=-1;drawDraft()};
+
+// Floating buttons: + and the field list normally; undo, redo and delete while drawing
+function tools(){
+  const d=draft, drawing=d?.step==='draw', m=$('main'), l=$('left');
+  $('corner').hidden=l.hidden=d?!drawing:open;
+  $('top').hidden=!!d;
+  const full=drawing&&d.pts.length>2;
+  m.className='ic'+(full?' done':'');
+  m.innerHTML=!drawing?ICON.plus:full?ICON.ok:ICON.x;
+  m.setAttribute('aria-label',!drawing?'Create a field':full?'Finish shape':'Cancel');
+  if(drawing){
+    l.innerHTML=`<button class="ic" id="undo" aria-label="Undo"${d.undo.length?'':' disabled'}>${ICON.undo}</button><button class="ic" id="redo" aria-label="Redo"${d.redo.length?'':' disabled'}>${ICON.redo}</button>${d.sel>=0?`<button class="ic" id="delpt" aria-label="Delete corner">${ICON.bin}</button>`:''}`;
+    $('undo').onclick=()=>step('undo','redo');
+    $('redo').onclick=()=>step('redo','undo');
+    if(d.sel>=0)$('delpt').onclick=()=>{remember();d.pts.splice(d.sel,1);d.sel=-1;drawDraft()};
+  }else{
+    l.innerHTML=`<button id="list">${data.fields.length} field${data.fields.length===1?'':'s'}</button>`;
+    $('list').onclick=()=>{open=true;render()};
+  }
 }
+$('main').onclick=()=>{
+  if(!draft){
+    if(map.getZoom()<13)return say('Zoom in close to your field first');
+    begin({id:null,name:'',group:'',sub:'',notes:'',pts:[],adding:true,step:'draw'});
+    say('Tap each corner of the field');
+  }else if(draft.pts.length>2){draft.step='info';draft.adding=false;draft.sel=-1;$('msg').hidden=true;render();drawDraft();fit(draft.pts)}
+  else stop();
+};
+function begin(d){draft={...d,sel:-1,undo:[],redo:[]};open=false;drawFields();render();drawDraft()}
+function openField(f){begin({id:f.id,name:f.name,group:f.group||'',sub:f.sub||'',notes:f.notes||'',pts:f.pts.map(p=>[...p]),adding:false,step:'info'});fit(f.pts)}
 function stop(){draft=null;edit.clearLayers();drawFields();render()}
+const fit=p=>map.fitBounds(L.latLngBounds(p),{paddingTopLeft:[40,40],paddingBottomRight:[40,innerWidth<760?Math.min($('sheet').offsetHeight,innerHeight*.62)+20:40],maxZoom:18});
 
 function render(){
   const s=$('sheet');
-  if(draft){
-    s.innerHTML=`<div class="row"><span class="big" id="acres"></span><button id="undo">Undo</button><button id="delpt" class="bad">Remove corner</button></div>
-<p class="dim" id="tip" style="margin:6px 0"></p>
-<div class="row"><button id="cancel">Cancel</button><button id="ok" class="go">Save field</button></div>
-<label for="nm">Field name</label><input id="nm" autocomplete="off" value="${esc(draft.name)}">
-<label for="gr">Group</label><select id="gr">${data.groups.map(g=>`<option${g===draft.group?' selected':''}>${esc(g)}</option>`).join('')}<option value="+new">+ New group</option></select>
-<label for="nt">Notes</label><textarea id="nt" rows="2">${esc(draft.notes)}</textarea>
-${draft.id?'<div class="row" style="margin-top:12px"><button id="del" class="bad">Delete field</button></div>':''}`;
-    $('nm').oninput=e=>draft.name=e.target.value;
-    $('nt').oninput=e=>draft.notes=e.target.value;
-    $('gr').onchange=e=>{
-      if(e.target.value==='+new'){
-        const g=(prompt('Name of the new group')||'').trim();
-        if(g){if(!data.groups.includes(g))data.groups.push(g);draft.group=g;save()}
-        render();
-      }else draft.group=e.target.value;
-      drawDraft();
-    };
-    $('undo').onclick=()=>{draft.pts=JSON.parse(draft.undo.pop());draft.sel=-1;drawDraft()};
-    $('delpt').onclick=()=>{remember();draft.pts.splice(draft.sel,1);draft.sel=-1;drawDraft()};
-    $('cancel').onclick=stop;
-    $('ok').onclick=()=>{
-      const f={id:draft.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:draft.name.trim()||'Field '+(data.fields.length+1),group:draft.group,notes:draft.notes,pts:draft.pts};
-      const i=data.fields.findIndex(x=>x.id===f.id);
-      i<0?data.fields.push(f):data.fields[i]=f;
-      data.last=f.group;data.hidden=data.hidden.filter(g=>g!==f.group);
-      save();stop();say(f.name+' saved');
-    };
-    if(draft.id)$('del').onclick=()=>{if(confirm('Delete this field?')){data.fields=data.fields.filter(f=>f.id!==draft.id);save();stop()}};
-    stats();
-  }else{
-    const sum=a=>a.reduce((t,f)=>t+acres(f.pts),0);
-    s.innerHTML=`<div class="row"><button id="new" class="go">Draw a field</button><button id="list" aria-expanded="${open}">${open?'Hide list':data.fields.length+' fields, '+ac(sum(data.fields))}</button></div>`+
-    (open?data.groups.map((g,i)=>{const a=data.fields.filter(f=>f.group===g);return `<div class="grp"><input type="checkbox" id="g${i}" data-g="${i}"${data.hidden.includes(g)?'':' checked'}><span class="sw" style="background:${color(g)}"></span><b><label for="g${i}" style="margin:0;font-size:16px;color:inherit">${esc(g)}</label></b><span class="dim">${a.length}, ${ac(sum(a))}</span></div>`+a.map(f=>`<button class="fld" data-f="${esc(f.id)}"><span>${esc(f.name)}</span><span class="dim">${ac(acres(f.pts))}</span></button>`).join('')}).join('')+
-    `<div class="row" style="margin-top:16px"><button id="out">Back up</button><button id="in">Restore</button></div><p class="dim">Fields are saved only in this browser. Back up often to keep a copy.</p>`:'');
-    $('new').onclick=()=>{if(map.getZoom()<13)say('Zoom in close to your field first');else start()};
-    $('list').onclick=()=>{open=!open;render()};
-    s.querySelectorAll('[data-g]').forEach(c=>c.onchange=()=>{const g=data.groups[c.dataset.g];data.hidden=c.checked?data.hidden.filter(x=>x!==g):[...data.hidden,g];save();drawFields()});
-    s.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{const f=data.fields.find(x=>x.id===b.dataset.f);open=false;start(f);map.fitBounds(L.latLngBounds(f.pts),{paddingTopLeft:[40,80],paddingBottomRight:[40,Math.min($('sheet').offsetHeight,innerHeight*.5)+20],maxZoom:17})});
-    if(open){$('out').onclick=backup;$('in').onclick=()=>$('file').click()}
-  }
+  s.hidden=draft?draft.step!=='info':!open;
+  if(!s.hidden)draft?info(s):list(s);
+  tools();
+}
+function info(s){
+  const d=draft;
+  // A picker with an "add new" choice that opens a text box
+  const pick=(id,label,none,opts,val)=>{
+    const isNew=val&&!opts.includes(val);
+    return `<label for="${id}">${label}</label><select id="${id}"><option value="">${none}</option>${opts.map((o,i)=>`<option value="${i}"${o===val?' selected':''}>${esc(o)}</option>`).join('')}<option value="new"${isNew?' selected':''}>+ Add new</option></select><input id="${id}New" aria-label="New ${label.toLowerCase()} name" placeholder="New ${label.toLowerCase()} name" autocomplete="off" style="margin-top:6px" value="${isNew?esc(val):''}"${isNew?'':' hidden'}>`;
+  };
+  s.innerHTML=`<div class="row"><span class="big" style="flex:1">${ac(acres(d.pts))}</span><button id="shape" style="flex:none">Edit shape</button></div>
+<label for="nm">Field name</label><input id="nm" autocomplete="off" value="${esc(d.name)}">
+${pick('gr','Group','No group',groups(),d.group)}
+<div id="subBox"></div>
+<label for="nt">Description</label><textarea id="nt" rows="2">${esc(d.notes)}</textarea>
+<div class="row" style="margin-top:14px"><button id="cancel">${d.id?'Close':'Discard'}</button><button id="ok" class="go">Save field</button></div>
+${d.id?'<div class="row" style="margin-top:8px"><button id="del" class="bad">Delete field</button></div>':''}`;
+  const wire=(id,opts,set)=>{
+    const sel=$(id), box=$(id+'New');
+    sel.onchange=()=>{const n=sel.value==='new';box.hidden=!n;set(n?box.value.trim():sel.value===''?'':opts[sel.value]);if(n)box.focus()};
+    box.oninput=()=>set(box.value.trim());
+  };
+  const subBox=()=>{
+    if(!d.group){$('subBox').innerHTML='';return}
+    const o=subs(d.group);
+    $('subBox').innerHTML=pick('sb','Subgroup','No subgroup',o,d.sub);
+    wire('sb',o,v=>d.sub=v);
+  };
+  wire('gr',groups(),v=>{const had=!!d.group, typing=$('gr').value==='new';d.group=v;if(!typing||!v)d.sub='';if(!typing||had!==!!v)subBox()});
+  subBox();
+  $('nm').oninput=e=>d.name=e.target.value;
+  $('nt').oninput=e=>d.notes=e.target.value;
+  $('shape').onclick=()=>{d.step='draw';render();drawDraft()};
+  $('cancel').onclick=()=>{if(d.id||confirm('Discard this field?'))stop()};
+  $('ok').onclick=()=>{
+    const f={id:d.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:d.name.trim()||'Field '+(data.fields.length+1),group:d.group,sub:d.group?d.sub:'',notes:d.notes,pts:d.pts};
+    const i=data.fields.findIndex(x=>x.id===f.id);
+    i<0?data.fields.push(f):data.fields[i]=f;
+    color(f.group);show(f);save();stop();say(f.name+' saved');
+  };
+  if(d.id)$('del').onclick=()=>{if(confirm('Delete this field?')){data.fields=data.fields.filter(f=>f.id!==d.id);save();stop()}};
+}
+function list(s){
+  const sum=a=>ac(a.reduce((t,f)=>t+acres(f.pts),0));
+  const keys=[];
+  const head=(key,name,a,sw,cls)=>{const i=keys.push(key)-1;return `<div class="grp ${cls}"><input type="checkbox" id="g${i}" data-g="${i}"${data.hidden.includes(key)?'':' checked'}>${sw}<b><label for="g${i}" style="margin:0;font-size:16px;color:inherit">${esc(name)}</label></b><span class="dim">${a.length}, ${sum(a)}</span></div>`};
+  const rows=(a,c)=>a.map(f=>`<button class="fld ${c}" data-f="${esc(f.id)}"><span>${esc(f.name)}</span><span class="dim">${ac(acres(f.pts))}</span></button>`).join('');
+  const all=groups();if(data.fields.some(f=>!f.group))all.push('');
+  s.innerHTML=`<div class="row"><h2>${data.fields.length?sum(data.fields)+' total':'No fields yet'}</h2><button id="shut" style="flex:none">Close</button></div>`+
+  (data.fields.length?'':'<p class="dim">Close this, zoom in on a field and tap the plus.</p>')+
+  all.map(g=>{const a=data.fields.filter(f=>(f.group||'')===g);
+    return head(g,g||'No group',a,`<span class="sw" style="background:${color(g)}"></span>`,'')+rows(a.filter(f=>!f.sub),'')+
+    (g?subs(g).map(x=>{const b=a.filter(f=>f.sub===x);return head(subKey(g,x),x,b,'','sub')+rows(b,'in')}).join(''):'')}).join('')+
+  `<div class="row" style="margin-top:16px"><button id="out"${data.fields.length?'':' disabled'}>Back up</button><button id="in">Restore</button></div><p class="dim">Fields are saved only in this browser. Back up often to keep a copy.</p>`;
+  $('shut').onclick=()=>{open=false;render()};
+  s.querySelectorAll('[data-g]').forEach(c=>c.onchange=()=>{const k=keys[c.dataset.g];data.hidden=c.checked?data.hidden.filter(x=>x!==k):[...data.hidden,k];save();drawFields()});
+  s.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>openField(data.fields.find(x=>x.id===b.dataset.f)));
+  $('out').onclick=backup;$('in').onclick=()=>$('file').click();
 }
 new ResizeObserver(()=>document.documentElement.style.setProperty('--sheet',$('sheet').offsetHeight+'px')).observe($('sheet'));
 
 async function backup(){
-  const gj={type:'FeatureCollection',features:data.fields.map(f=>({type:'Feature',properties:{name:f.name,group:f.group,notes:f.notes,acres:+acres(f.pts).toFixed(2)},geometry:{type:'Polygon',coordinates:[[...f.pts,f.pts[0]].map(p=>[p[1],p[0]])]}}))};
+  const gj={type:'FeatureCollection',features:data.fields.map(f=>({type:'Feature',properties:{name:f.name,group:f.group,subgroup:f.sub||'',notes:f.notes,acres:+acres(f.pts).toFixed(2)},geometry:{type:'Polygon',coordinates:[[...f.pts,f.pts[0]].map(p=>[p[1],p[0]])]}}))};
   const txt=JSON.stringify(gj), file=new File([txt],'fields.json',{type:'application/json'});
   if(/iPhone|iPad|Android/.test(navigator.userAgent)&&navigator.canShare?.({files:[file]})){
     try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}
@@ -209,9 +277,8 @@ $('file').onchange=async e=>{
         const pts=c[0].slice(0,-1).map(p=>[+p[1],+p[0]]);
         if(pts.length<3||pts.flat().some(v=>!isFinite(v)))continue;
         if(data.fields.some(f=>JSON.stringify(f.pts)===JSON.stringify(pts))){skip++;continue}
-        const p=x.properties||{}, group=String(p.group||'Imported');
-        if(!data.groups.includes(group))data.groups.push(group);
-        data.fields.push({id:Date.now().toString(36)+'-'+data.fields.length,name:String(p.name||p.Name||'Field '+(data.fields.length+1)),group,notes:String(p.notes||''),pts});n++;
+        const p=x.properties||{}, group=String(p.group||'');
+        data.fields.push({id:Date.now().toString(36)+'-'+data.fields.length,name:String(p.name||p.Name||'Field '+(data.fields.length+1)),group,sub:group?String(p.subgroup||''):'',notes:String(p.notes||''),pts});color(group);n++;
       }
     }
     save();drawFields();render();
